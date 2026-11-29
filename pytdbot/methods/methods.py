@@ -3053,6 +3053,9 @@ class Methods(TDLibFunctions):
         if isinstance(res, Error):
             return res
 
+        if res.sending_state is None:
+            return res
+
         return await self._create_request_future(None, f"{res.chat_id}:{res.id}")
 
     async def createStarsInvoice(

@@ -42,6 +42,8 @@ BOUND_ON = {
     "FileBoundMethods": "File",
     "CallbackQueryBoundMethods": "UpdateNewCallbackQuery",
     "WidgetQueryBoundMethods": "UpdateNewWidgetQuery",
+    "GuestQueryBoundMethods": "UpdateNewGuestQuery",
+    "InlineMessageIdBoundMethods": "InlineMessageId",
     "MessageSenderBoundMethods": "MessageSender",
     "ChatActions": "ChatActions",
     "ChosenInlineResultBoundMethods": "UpdateNewChosenInlineResult",

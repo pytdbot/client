@@ -121,6 +121,16 @@ await update.reply_text("Page 2", replace_callback_query_message=True)
 await update.edit_message_text("Done")
 ```
 
+Guest queries (`@client.on_updateNewGuestQuery()`): the bot is mentioned by username from a chat it isn't a member of. Answer with the query's `answer_*` bound methods (`answer_text`, `answer_rich_message`, `answer_photo`, `answer_video`, `answer_animation`, `answer_audio`, `answer_document`, `answer_sticker`, `answer_voice_note`, `answer_location`, `answer_venue`, `answer_contact`, `answer_game`), or `answer(result)` with a ready `InputInlineQueryResult`. Each answer is one inline result: media is referenced by URL and its content carries only the caption, and `answer_sticker` takes a sticker file identifier. The answer returns an `InlineMessageId` whose `edit_*` methods edit that message.
+
+```python
+@client.on_updateNewGuestQuery()
+async def on_guest(c: Client, query: types.UpdateNewGuestQuery):
+    sent = await query.answer_text("Hello <b>there</b>", title="Greeting")
+    await query.answer_photo("https://example.com/photo.jpg", caption="Look", thumbnail_url="https://example.com/thumb.jpg")
+    await sent.edit_text("Updated")
+```
+
 ```python
 async with message.action("typing"):
     await asyncio.sleep(1)

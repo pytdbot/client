@@ -8,6 +8,8 @@ import pytdbot
 from .bound_methods import (
     CallbackQueryBoundMethods,
     FileBoundMethods,
+    GuestQueryBoundMethods,
+    InlineMessageIdBoundMethods,
     MessageBoundMethods,
     MessageSenderBoundMethods,
     WidgetQueryBoundMethods,
@@ -106114,7 +106116,7 @@ class InlineQueryResults(TlObject):
         return self
 
 
-class InlineMessageId(TlObject):
+class InlineMessageId(TlObject, InlineMessageIdBoundMethods):
     r"""Contains identifier of a sent guest message
 
     Parameters:
@@ -154028,7 +154030,7 @@ class UpdateNewChosenInlineResult(TlObject, Update):
         return self
 
 
-class UpdateNewGuestQuery(TlObject, Update):
+class UpdateNewGuestQuery(TlObject, Update, GuestQueryBoundMethods):
     r"""A new incoming guest query; for bots only
 
     Parameters:

@@ -47,6 +47,536 @@
     "returns": "pytdbot.types.Error | pytdbot.types.File | None"
   },
   {
+    "name": "edit_animation",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "animation",
+        "type": "pytdbot.types.InputFile | str"
+      },
+      {
+        "name": "thumbnail",
+        "type": "pytdbot.types.InputThumbnail | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "added_sticker_file_ids",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "has_spoiler",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit animation of the inline message. Shortcut for :meth:`~pytdbot.Client.editAnimationMessage`",
+    "doc": "Edit animation of the inline message. Shortcut for :meth:`~pytdbot.Client.editAnimationMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_audio",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "audio",
+        "type": "pytdbot.types.InputFile | str"
+      },
+      {
+        "name": "album_cover_thumbnail",
+        "type": "pytdbot.types.InputThumbnail | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "performer",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit audio of the inline message. Shortcut for :meth:`~pytdbot.Client.editAudioMessage`",
+    "doc": "Edit audio of the inline message. Shortcut for :meth:`~pytdbot.Client.editAudioMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_caption",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "caption",
+        "type": "str"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit caption of the inline message. Shortcut for :meth:`~pytdbot.Client.editInlineMessageCaption`",
+    "doc": "Edit caption of the inline message. Shortcut for :meth:`~pytdbot.Client.editInlineMessageCaption`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_document",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "document",
+        "type": "pytdbot.types.InputFile | str"
+      },
+      {
+        "name": "thumbnail",
+        "type": "pytdbot.types.InputThumbnail | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "disable_content_type_detection",
+        "type": "bool",
+        "optional": true,
+        "default": "True"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit document of the inline message. Shortcut for :meth:`~pytdbot.Client.editDocumentMessage`",
+    "doc": "Edit document of the inline message. Shortcut for :meth:`~pytdbot.Client.editDocumentMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_photo",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "photo",
+        "type": "pytdbot.types.InputFile | str"
+      },
+      {
+        "name": "thumbnail",
+        "type": "pytdbot.types.InputThumbnail | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "added_sticker_file_ids",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "has_spoiler",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit photo of the inline message. Shortcut for :meth:`~pytdbot.Client.editPhotoMessage`",
+    "doc": "Edit photo of the inline message. Shortcut for :meth:`~pytdbot.Client.editPhotoMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_reply_markup",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None"
+      }
+    ],
+    "description": "Edit reply markup of the inline message. Shortcut for :meth:`~pytdbot.Client.editInlineMessageReplyMarkup`",
+    "doc": "Edit reply markup of the inline message. Shortcut for :meth:`~pytdbot.Client.editInlineMessageReplyMarkup`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_rich_message",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "html",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "markdown",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "media",
+        "type": "list[pytdbot.types.InputRichMessageMedia]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "is_rtl",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "detect_automatic_blocks",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit rich message of the inline message. Shortcut for :meth:`~pytdbot.Client.editRichMessage`",
+    "doc": "Edit rich message of the inline message. Shortcut for :meth:`~pytdbot.Client.editRichMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_text",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "text",
+        "type": "str"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "entities",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "disable_web_page_preview",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "url",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "force_small_media",
+        "type": "bool",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "force_large_media",
+        "type": "bool",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "show_above_text",
+        "type": "bool",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit text of the inline message. Shortcut for :meth:`~pytdbot.Client.editTextMessage`",
+    "doc": "Edit text of the inline message. Shortcut for :meth:`~pytdbot.Client.editTextMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "edit_video",
+    "kind": "bound_method",
+    "on": "InlineMessageId",
+    "async": true,
+    "args": [
+      {
+        "name": "video",
+        "type": "pytdbot.types.InputFile | str"
+      },
+      {
+        "name": "thumbnail",
+        "type": "pytdbot.types.InputThumbnail | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "added_sticker_file_ids",
+        "type": "list",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "supports_streaming",
+        "type": "bool",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "has_spoiler",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Edit video of the inline message. Shortcut for :meth:`~pytdbot.Client.editVideoMessage`",
+    "doc": "Edit video of the inline message. Shortcut for :meth:`~pytdbot.Client.editVideoMessage`",
+    "source": "pytdbot/types/bound_methods/inline_message_id.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
     "name": "action",
     "kind": "bound_method",
     "on": "Message",
@@ -3785,6 +4315,876 @@
     "doc": "Callback data decoded as str",
     "source": "pytdbot/types/bound_methods/callback_query.py",
     "returns": "str"
+  },
+  {
+    "name": "answer",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "result",
+        "type": "pytdbot.types.InputInlineQueryResult"
+      }
+    ],
+    "description": "Answer to the guest query with an inline result. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with an inline result. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_animation",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "video_url",
+        "type": "str"
+      },
+      {
+        "name": "video_mime_type",
+        "type": "str"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_mime_type",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "video_duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "video_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "video_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with an animation by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with an animation by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\nThe animation is taken from ``video_url``; the message content only carries the caption",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_audio",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "audio_url",
+        "type": "str"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "performer",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "audio_duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with an audio file by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with an audio file by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\nThe audio is taken from ``audio_url``; the message content only carries the caption",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_contact",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "contact",
+        "type": "pytdbot.types.Contact"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "thumbnail_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a contact. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a contact. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_document",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "document_url",
+        "type": "str"
+      },
+      {
+        "name": "mime_type",
+        "type": "str"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "description",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "thumbnail_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a file by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a file by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\nThe file is taken from ``document_url``; the message content only carries the caption",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_game",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "game_short_name",
+        "type": "str"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a game. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a game. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_location",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "location",
+        "type": "pytdbot.types.Location"
+      },
+      {
+        "name": "live_period",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "thumbnail_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a location. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a location. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_photo",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "photo_url",
+        "type": "str"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "description",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "photo_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "photo_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a photo by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a photo by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\nThe photo is taken from ``photo_url``; the message content only carries the caption",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_rich_message",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "title",
+        "type": "str"
+      },
+      {
+        "name": "html",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "markdown",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "media",
+        "type": "list[pytdbot.types.InputRichMessageMedia]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "is_rtl",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "detect_automatic_blocks",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      },
+      {
+        "name": "url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "description",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "thumbnail_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Answer to the guest query with a rich message shown as an article. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a rich message shown as an article. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_sticker",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "sticker_url",
+        "type": "str"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "sticker_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "sticker_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a sticker. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a sticker. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\n``sticker_url`` must be a sticker file identifier; TDLib rejects a value that contains a dot",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_text",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "text",
+        "type": "str"
+      },
+      {
+        "name": "title",
+        "type": "str"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      },
+      {
+        "name": "url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "description",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "thumbnail_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Answer to the guest query with a text message shown as an article. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a text message shown as an article. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_venue",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "venue",
+        "type": "pytdbot.types.Venue"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "thumbnail_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a venue. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a venue. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_video",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "video_url",
+        "type": "str"
+      },
+      {
+        "name": "mime_type",
+        "type": "str"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "description",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "thumbnail_url",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "video_width",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "video_height",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "video_duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "show_caption_above_media",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a video by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a video by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\nThe video is taken from ``video_url``; the message content only carries the caption",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
+  },
+  {
+    "name": "answer_voice_note",
+    "kind": "bound_method",
+    "on": "UpdateNewGuestQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "voice_note_url",
+        "type": "str"
+      },
+      {
+        "name": "caption",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "caption_entities",
+        "type": "list[pytdbot.types.TextEntity]",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "parse_mode",
+        "type": "str",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "title",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "voice_note_duration",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "reply_markup",
+        "type": "pytdbot.types.ReplyMarkup | None",
+        "optional": true,
+        "default": "None"
+      },
+      {
+        "name": "result_id",
+        "type": "str",
+        "optional": true,
+        "default": "'0'"
+      }
+    ],
+    "description": "Answer to the guest query with a voice note by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`",
+    "doc": "Answer to the guest query with a voice note by URL. Shortcut for :meth:`~pytdbot.Client.answerGuestQuery`\n\nThe voice note is taken from ``voice_note_url``; the message content only carries the caption",
+    "source": "pytdbot/types/bound_methods/guest_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.InlineMessageId"
   },
   {
     "name": "answer",
