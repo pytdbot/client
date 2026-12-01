@@ -10,6 +10,7 @@ Types carry shortcuts so you do not rebuild TDLib requests by hand.
 | [`UpdateNewInlineCallbackQuery`][pytdbot.types.UpdateNewInlineCallbackQuery] | The `answer`, `reply_*`, `text` and `edit_message_*` methods above; `getMessage` returns `None` |
 | [`UpdateNewGuestQuery`][pytdbot.types.UpdateNewGuestQuery] | [`answer`][pytdbot.UpdateNewGuestQuery.answer], [`answer_text`][pytdbot.UpdateNewGuestQuery.answer_text], [`answer_photo`][pytdbot.UpdateNewGuestQuery.answer_photo] |
 | [`InlineMessageId`][pytdbot.types.InlineMessageId] | [`edit_text`][pytdbot.InlineMessageId.edit_text], [`edit_caption`][pytdbot.InlineMessageId.edit_caption], [`edit_reply_markup`][pytdbot.InlineMessageId.edit_reply_markup] |
+| [`UpdateNewInlineQuery`][pytdbot.types.UpdateNewInlineQuery] | [`answer`][pytdbot.UpdateNewInlineQuery.answer] |
 
 ```python
 @client.on_message()

@@ -131,6 +131,8 @@ async def on_guest(c: Client, query: types.UpdateNewGuestQuery):
     await sent.edit_text("Updated")
 ```
 
+Inline queries (`@client.on_updateNewInlineQuery()`): answer with `update.answer(results, cache_time=0, is_personal=False, next_offset="")`, where `results` is a list (or one) of `InputInlineQueryResult*` objects. Pass `next_offset` for paging and read `offset` from the next query; the chosen result arrives later as `updateNewChosenInlineResult` with an `inline_message_id`.
+
 ```python
 async with message.action("typing"):
     await asyncio.sleep(1)

@@ -5189,6 +5189,46 @@
   {
     "name": "answer",
     "kind": "bound_method",
+    "on": "UpdateNewInlineQuery",
+    "async": true,
+    "args": [
+      {
+        "name": "results",
+        "type": "pytdbot.types.InputInlineQueryResult | list[pytdbot.types.InputInlineQueryResult]"
+      },
+      {
+        "name": "cache_time",
+        "type": "int",
+        "optional": true,
+        "default": "0"
+      },
+      {
+        "name": "is_personal",
+        "type": "bool",
+        "optional": true,
+        "default": "False"
+      },
+      {
+        "name": "next_offset",
+        "type": "str",
+        "optional": true,
+        "default": "''"
+      },
+      {
+        "name": "button",
+        "type": "pytdbot.types.InlineQueryResultsButton | None",
+        "optional": true,
+        "default": "None"
+      }
+    ],
+    "description": "Answer to the inline query with a list of results. Shortcut for :meth:`~pytdbot.Client.answerInlineQuery`",
+    "doc": "Answer to the inline query with a list of results. Shortcut for :meth:`~pytdbot.Client.answerInlineQuery`\n\nA single result is accepted instead of a list. Pass ``next_offset`` for paging and read ``offset`` from the next query\n\nParameters:\n    results (:class:`~pytdbot.types.InputInlineQueryResult` | ``list``):\n        The results of the query\n\n    cache_time (``int``, *optional*):\n        Allowed time to cache the results of the query, in seconds. Default is ``0``\n\n    is_personal (``bool``, *optional*):\n        Pass true if results may be cached and returned only for the user who sent the query. Default is ``False``\n\n    next_offset (``str``, *optional*):\n        Offset for the next inline query; pass an empty string if there are no more results. Default is ``\"\"``\n\n    button (:class:`~pytdbot.types.InlineQueryResultsButton`, *optional*):\n        Button to be shown above inline query results",
+    "source": "pytdbot/types/bound_methods/inline_query.py",
+    "returns": "pytdbot.types.Error | pytdbot.types.Ok"
+  },
+  {
+    "name": "answer",
+    "kind": "bound_method",
     "on": "UpdateNewWidgetQuery",
     "async": true,
     "args": [

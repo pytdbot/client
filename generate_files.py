@@ -9,6 +9,7 @@ bound_methods_class = {
     "InlineMessageId": "InlineMessageIdBoundMethods",
     "UpdateNewCallbackQuery": "CallbackQueryBoundMethods",
     "UpdateNewInlineCallbackQuery": "CallbackQueryBoundMethods",
+    "UpdateNewInlineQuery": "InlineQueryBoundMethods",
     "UpdateNewGuestQuery": "GuestQueryBoundMethods",
     "UpdateNewInlineWidgetQuery": "WidgetQueryBoundMethods",
     "UpdateNewWidgetCopyQuery": "WidgetQueryBoundMethods",

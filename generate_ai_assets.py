@@ -44,9 +44,9 @@ BOUND_ON = {
     "WidgetQueryBoundMethods": "UpdateNewWidgetQuery",
     "GuestQueryBoundMethods": "UpdateNewGuestQuery",
     "InlineMessageIdBoundMethods": "InlineMessageId",
+    "InlineQueryBoundMethods": "UpdateNewInlineQuery",
     "MessageSenderBoundMethods": "MessageSender",
     "ChatActions": "ChatActions",
-    "ChosenInlineResultBoundMethods": "UpdateNewChosenInlineResult",
 }
 
 SKIP_NAMES = {

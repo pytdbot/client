@@ -10,6 +10,7 @@ from .bound_methods import (
     FileBoundMethods,
     GuestQueryBoundMethods,
     InlineMessageIdBoundMethods,
+    InlineQueryBoundMethods,
     MessageBoundMethods,
     MessageSenderBoundMethods,
     WidgetQueryBoundMethods,
@@ -153839,7 +153840,7 @@ class UpdateBusinessMessagesDeleted(TlObject, Update):
         return self
 
 
-class UpdateNewInlineQuery(TlObject, Update):
+class UpdateNewInlineQuery(TlObject, Update, InlineQueryBoundMethods):
     r"""A new incoming inline query; for bots only
 
     Parameters:
