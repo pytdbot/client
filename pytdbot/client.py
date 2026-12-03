@@ -90,7 +90,7 @@ class Client(Decorators, Methods):
             If set to true, the library will maintain a cache of users, basic groups, supergroups, channels and secret chats. Implies ``use_file_database``. Default is ``True``
 
         use_message_database (``bool``, *optional*):
-            If set to true, the library will maintain a cache of chats and messages. Implies use_chat_info_database. Default is ``True``
+            If set to true, the library will maintain a cache of chats and messages. Implies use_chat_info_database. Default is ``False``
 
         options (``dict``, *optional*):
             Pass key-value dictionary to set TDLib options. Check the list of available options at https://core.telegram.org/tdlib/options
@@ -131,7 +131,7 @@ class Client(Decorators, Methods):
         use_test_dc: bool = False,
         use_file_database: bool = True,
         use_chat_info_database: bool = True,
-        use_message_database: bool = True,
+        use_message_database: bool = False,
         options: dict | None = None,
         workers: int = 5,
         queue_size: int = 1000,
