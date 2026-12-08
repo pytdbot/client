@@ -295,7 +295,7 @@ class UpgradedGiftAttributeRarity:
 
 
 class GiftOnChainSaleTransaction:
-    r"""Describes a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift on\-chain, put it up for sale, change its price, or cancel its sale"""
+    r"""Describes a transaction that must be sent from the TON wallet of the current user"""
 
     pass
 
@@ -548,6 +548,18 @@ class MessageReplyTo:
 
 class InputMessageReplyTo:
     r"""Contains information about the message or the story to be replied to"""
+
+    pass
+
+
+class NewsfeedItem:
+    r"""Describes an item in the list of recommended messages from the newsfeed"""
+
+    pass
+
+
+class NewsfeedAction:
+    r"""Describes an action with a message or a chat from the newsfeed that can't be observed by the server"""
 
     pass
 
@@ -4327,13 +4339,13 @@ class AuthorizationStateWaitRegistration(TlObject, AuthorizationState):
 
     Parameters:
         terms_of_service (:class:`~pytdbot.types.TermsOfService`):
-            Telegram terms of service
+            Telegram terms of service; may be null if there are no terms of service to accept
 
     """
 
     def __init__(self, *, terms_of_service: TermsOfService | None = None) -> None:
         self.terms_of_service = terms_of_service
-        r"""Telegram terms of service"""
+        r"""Telegram terms of service; may be null if there are no terms of service to accept"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -16377,13 +16389,13 @@ class SuggestedPostPriceGram(TlObject, SuggestedPostPrice):
 
     Parameters:
         gram_cent_count (:class:`int`):
-            The amount of 1/100 of a Gram expected to be paid for the post; getOption\(\"suggested\_post\_gram\_cent\_count\_min\"\)\-getOption\(\"suggested\_post\_gram\_cent\_count\_max\"\)
+            The amount of 1/100 of a Gram expected to be paid for the post
 
     """
 
     def __init__(self, *, gram_cent_count: int | None = 0) -> None:
         self.gram_cent_count = gram_cent_count
-        r"""The amount of 1/100 of a Gram expected to be paid for the post; getOption\(\"suggested\_post\_gram\_cent\_count\_min\"\)\-getOption\(\"suggested\_post\_gram\_cent\_count\_max\"\)"""
+        r"""The amount of 1/100 of a Gram expected to be paid for the post"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -16645,7 +16657,7 @@ class InputSuggestedPostInfo(TlObject):
 
     Parameters:
         price (:class:`~pytdbot.types.SuggestedPostPrice`):
-            Price of the suggested post; pass null to suggest a post without payment\. If the current user isn't an administrator of the channel direct messages chat and doesn't have enough funds to pay for the post, then the error \"BALANCE\_TOO\_LOW\" will be returned immediately
+            Price of the suggested post; pass null to suggest a post without payment; suggestedPostPriceGram isn't supported\. If the current user isn't an administrator of the channel direct messages chat and doesn't have enough funds to pay for the post, then the error \"BALANCE\_TOO\_LOW\" will be returned immediately
 
         send_date (:class:`int`):
             Point in time \(Unix timestamp\) when the post is expected to be published; pass 0 if the date isn't restricted\. If specified, then the date must be getOption\(\"suggested\_post\_send\_delay\_min\"\)\-getOption\(\"suggested\_post\_send\_delay\_max\"\) seconds in the future
@@ -16659,7 +16671,7 @@ class InputSuggestedPostInfo(TlObject):
         send_date: int | None = 0,
     ) -> None:
         self.price = price
-        r"""Price of the suggested post; pass null to suggest a post without payment\. If the current user isn't an administrator of the channel direct messages chat and doesn't have enough funds to pay for the post, then the error \"BALANCE\_TOO\_LOW\" will be returned immediately"""
+        r"""Price of the suggested post; pass null to suggest a post without payment; suggestedPostPriceGram isn't supported\. If the current user isn't an administrator of the channel direct messages chat and doesn't have enough funds to pay for the post, then the error \"BALANCE\_TOO\_LOW\" will be returned immediately"""
         self.send_date = send_date
         r"""Point in time \(Unix timestamp\) when the post is expected to be published; pass 0 if the date isn't restricted\. If specified, then the date must be getOption\(\"suggested\_post\_send\_delay\_min\"\)\-getOption\(\"suggested\_post\_send\_delay\_max\"\) seconds in the future"""
 
@@ -16924,7 +16936,7 @@ class StarSubscriptionTypeBot(TlObject, StarSubscriptionType):
             Subscription invoice title
 
         photo (:class:`~pytdbot.types.Photo`):
-            Subscription invoice photo
+            Subscription invoice photo; may be null
 
         invoice_link (:class:`str`):
             The link to the subscription invoice
@@ -16944,7 +16956,7 @@ class StarSubscriptionTypeBot(TlObject, StarSubscriptionType):
         self.title = title
         r"""Subscription invoice title"""
         self.photo = photo
-        r"""Subscription invoice photo"""
+        r"""Subscription invoice photo; may be null"""
         self.invoice_link = invoice_link
         r"""The link to the subscription invoice"""
 
@@ -21077,6 +21089,9 @@ class Gift(TlObject):
         is_premium (:class:`bool`):
             True, if the gift can be bought only by Telegram Premium subscribers
 
+        is_new (:class:`bool`):
+            True, if the gift is new and must be marked with a \"NEW\" badge
+
         auction_info (:class:`~pytdbot.types.GiftAuction`):
             Information about the auction at which the gift can be purchased; may be null if the gift can be purchased directly
 
@@ -21113,6 +21128,7 @@ class Gift(TlObject):
         has_colors: bool | None = False,
         is_for_birthday: bool | None = False,
         is_premium: bool | None = False,
+        is_new: bool | None = False,
         auction_info: GiftAuction | None = None,
         next_send_date: int | None = 0,
         user_limits: GiftPurchaseLimits | None = None,
@@ -21141,6 +21157,8 @@ class Gift(TlObject):
         r"""True, if the gift is a birthday gift"""
         self.is_premium = is_premium
         r"""True, if the gift can be bought only by Telegram Premium subscribers"""
+        self.is_new = is_new
+        r"""True, if the gift is new and must be marked with a \"NEW\" badge"""
         self.auction_info = auction_info
         r"""Information about the auction at which the gift can be purchased; may be null if the gift can be purchased directly"""
         self.next_send_date = next_send_date
@@ -21183,6 +21201,7 @@ class Gift(TlObject):
             "has_colors": self.has_colors,
             "is_for_birthday": self.is_for_birthday,
             "is_premium": self.is_premium,
+            "is_new": self.is_new,
             "auction_info": self.auction_info,
             "next_send_date": self.next_send_date,
             "user_limits": self.user_limits,
@@ -21224,6 +21243,7 @@ class Gift(TlObject):
         d["has_colors"] = data.get("has_colors", False)
         d["is_for_birthday"] = data.get("is_for_birthday", False)
         d["is_premium"] = data.get("is_premium", False)
+        d["is_new"] = data.get("is_new", False)
         d["auction_info"] = _decode(data.get("auction_info"), client)
         v = data.get("next_send_date")
         d["next_send_date"] = v if v.__class__ is int else (0 if v is None else int(v))
@@ -22276,7 +22296,7 @@ class UpgradeGiftResult(TlObject):
 
     Parameters:
         gift (:class:`~pytdbot.types.UpgradedGift`):
-            The upgraded gift
+            The upgraded gift; may be null for bots
 
         received_gift_id (:class:`str`):
             Unique identifier of the received gift for the current user
@@ -22318,7 +22338,7 @@ class UpgradeGiftResult(TlObject):
         mint_date: int | None = 0,
     ) -> None:
         self.gift = gift
-        r"""The upgraded gift"""
+        r"""The upgraded gift; may be null for bots"""
         self.received_gift_id = received_gift_id
         r"""Unique identifier of the received gift for the current user"""
         self.is_saved = is_saved
@@ -23325,7 +23345,7 @@ class GiftsForResale(TlObject):
 
     Parameters:
         total_count (:class:`int`):
-            Total number of gifts found
+            Approximate total number of gifts found
 
         gifts (list[:class:`~pytdbot.types.GiftForResale`]):
             The gifts
@@ -23355,7 +23375,7 @@ class GiftsForResale(TlObject):
         next_offset: str | None = "",
     ) -> None:
         self.total_count = total_count
-        r"""Total number of gifts found"""
+        r"""Approximate total number of gifts found"""
         self.gifts = gifts or []
         r"""The gifts"""
         self.models = models or []
@@ -30718,6 +30738,192 @@ class TonWalletCard(TlObject):
         return self
 
 
+class TonWalletStakingInfo(TlObject):
+    r"""Contains information about staking of TON Grams from the TON wallet of the current user
+
+    Parameters:
+        is_halted (:class:`bool`):
+            True, if staking is temporarily halted; all staking operations are unavailable
+
+        are_deposits_closed (:class:`bool`):
+            True, if new deposits aren't accepted; staked TON Grams can still be withdrawn
+
+        annual_rate (:class:`float`):
+            Estimated annual rate of return for the current staking round as a fraction; for example, 0\.114 means 11\.4% per year\. The rate isn't guaranteed
+
+        staked_amount (:class:`int`):
+            The current value of staked TON Grams, in the smallest units of TON Grams; grows automatically as staking rewards are received
+
+        available_amount (:class:`int`):
+            The part of staked\_amount that can be withdrawn immediately, in the smallest units of TON Grams
+
+        pending_amount (:class:`int`):
+            The amount that will be automatically received after the end of the current staking round, in the smallest units of TON Grams
+
+        round_close_date (:class:`int`):
+            Point in time \(Unix timestamp\) when the current staking round ends
+
+    """
+
+    def __init__(
+        self,
+        *,
+        is_halted: bool | None = False,
+        are_deposits_closed: bool | None = False,
+        annual_rate: float | None = 0.0,
+        staked_amount: int | None = 0,
+        available_amount: int | None = 0,
+        pending_amount: int | None = 0,
+        round_close_date: int | None = 0,
+    ) -> None:
+        self.is_halted = is_halted
+        r"""True, if staking is temporarily halted; all staking operations are unavailable"""
+        self.are_deposits_closed = are_deposits_closed
+        r"""True, if new deposits aren't accepted; staked TON Grams can still be withdrawn"""
+        self.annual_rate = annual_rate
+        r"""Estimated annual rate of return for the current staking round as a fraction; for example, 0\.114 means 11\.4% per year\. The rate isn't guaranteed"""
+        self.staked_amount = staked_amount
+        r"""The current value of staked TON Grams, in the smallest units of TON Grams; grows automatically as staking rewards are received"""
+        self.available_amount = available_amount
+        r"""The part of staked\_amount that can be withdrawn immediately, in the smallest units of TON Grams"""
+        self.pending_amount = pending_amount
+        r"""The amount that will be automatically received after the end of the current staking round, in the smallest units of TON Grams"""
+        self.round_close_date = round_close_date
+        r"""Point in time \(Unix timestamp\) when the current staking round ends"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["tonWalletStakingInfo"]:
+        return "tonWalletStakingInfo"
+
+    @classmethod
+    def getClass(self) -> Literal["TonWalletStakingInfo"]:
+        return "TonWalletStakingInfo"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "is_halted": self.is_halted,
+            "are_deposits_closed": self.are_deposits_closed,
+            "annual_rate": self.annual_rate,
+            "staked_amount": self.staked_amount,
+            "available_amount": self.available_amount,
+            "pending_amount": self.pending_amount,
+            "round_close_date": self.round_close_date,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> TonWalletStakingInfo | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["is_halted"] = data.get("is_halted", False)
+        d["are_deposits_closed"] = data.get("are_deposits_closed", False)
+        d["annual_rate"] = data.get("annual_rate", 0.0)
+        v = data.get("staked_amount")
+        d["staked_amount"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("available_amount")
+        d["available_amount"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("pending_amount")
+        d["pending_amount"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("round_close_date")
+        d["round_close_date"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class TonWalletStakingTransaction(TlObject):
+    r"""Describes a staking transaction that must be sent from the TON wallet of the current user\. The transaction must be signed with the default send mode for regular transfers and sent using sendTonWalletTransaction
+
+    Parameters:
+        destination_address (:class:`str`):
+            Address on the TON blockchain to which the message must be sent
+
+        gram_amount (:class:`int`):
+            The amount that must be attached to the message, in the smallest units of TON Grams; must be used without any changes
+
+        body (:class:`bytes`):
+            Body of the message
+
+    """
+
+    def __init__(
+        self,
+        *,
+        destination_address: str | None = "",
+        gram_amount: int | None = 0,
+        body: bytes | None = b"",
+    ) -> None:
+        self.destination_address = destination_address
+        r"""Address on the TON blockchain to which the message must be sent"""
+        self.gram_amount = gram_amount
+        r"""The amount that must be attached to the message, in the smallest units of TON Grams; must be used without any changes"""
+        self.body = body
+        r"""Body of the message"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["tonWalletStakingTransaction"]:
+        return "tonWalletStakingTransaction"
+
+    @classmethod
+    def getClass(self) -> Literal["TonWalletStakingTransaction"]:
+        return "TonWalletStakingTransaction"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "destination_address": self.destination_address,
+            "gram_amount": self.gram_amount,
+            "body": self.body,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> TonWalletStakingTransaction | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["destination_address"] = data.get("destination_address", "")
+        v = data.get("gram_amount")
+        d["gram_amount"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("body")
+        d["body"] = b64decode(v) if v.__class__ is str else (b"" if v is None else v)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class InputTonWalletCardSticker(TlObject):
     r"""Describes a sticker to be placed on the TON wallet card of the current user
 
@@ -31967,6 +32173,150 @@ class TonWalletTransactionTypeTelegramGiftOfferExpiration(
         return self
 
 
+class TonWalletTransactionTypeStakingDeposit(TlObject, TonWalletTransactionType):
+    r"""TON Grams were deposited for staking
+
+    Parameters:
+        amount (:class:`int`):
+            The deposited amount, in the smallest units of TON Grams; always negative
+
+    """
+
+    def __init__(self, *, amount: int | None = 0) -> None:
+        self.amount = amount
+        r"""The deposited amount, in the smallest units of TON Grams; always negative"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["tonWalletTransactionTypeStakingDeposit"]:
+        return "tonWalletTransactionTypeStakingDeposit"
+
+    @classmethod
+    def getClass(self) -> Literal["TonWalletTransactionType"]:
+        return "TonWalletTransactionType"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "amount": self.amount}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> TonWalletTransactionTypeStakingDeposit | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("amount")
+        d["amount"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class TonWalletTransactionTypeStakingWithdrawal(TlObject, TonWalletTransactionType):
+    r"""Staked TON Grams were withdrawn to the wallet
+
+    Parameters:
+        amount (:class:`int`):
+            The received amount including staking rewards, in the smallest units of TON Grams
+
+    """
+
+    def __init__(self, *, amount: int | None = 0) -> None:
+        self.amount = amount
+        r"""The received amount including staking rewards, in the smallest units of TON Grams"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["tonWalletTransactionTypeStakingWithdrawal"]:
+        return "tonWalletTransactionTypeStakingWithdrawal"
+
+    @classmethod
+    def getClass(self) -> Literal["TonWalletTransactionType"]:
+        return "TonWalletTransactionType"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "amount": self.amount}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> TonWalletTransactionTypeStakingWithdrawal | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("amount")
+        d["amount"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class TonWalletTransactionTypeStakingWithdrawalRequest(
+    TlObject, TonWalletTransactionType
+):
+    r"""A withdrawal of staked TON Grams was requested\. The TON Grams will be received in a separate transaction after the end of the current staking round"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["tonWalletTransactionTypeStakingWithdrawalRequest"]:
+        return "tonWalletTransactionTypeStakingWithdrawalRequest"
+
+    @classmethod
+    def getClass(self) -> Literal["TonWalletTransactionType"]:
+        return "TonWalletTransactionType"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> TonWalletTransactionTypeStakingWithdrawalRequest | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class TonWalletTransactionTypeKeyChange(TlObject, TonWalletTransactionType):
     r"""Change of the wallet key"""
 
@@ -32068,6 +32418,9 @@ class TonWalletTransaction(TlObject):
         | TonWalletTransactionTypeTelegramGiftOfferCancellation
         | TonWalletTransactionTypeTelegramGiftOfferDecline
         | TonWalletTransactionTypeTelegramGiftOfferExpiration
+        | TonWalletTransactionTypeStakingDeposit
+        | TonWalletTransactionTypeStakingWithdrawal
+        | TonWalletTransactionTypeStakingWithdrawalRequest
         | TonWalletTransactionTypeKeyChange
         | None = None,
     ) -> None:
@@ -32409,7 +32762,7 @@ class TonConnectManifestInfo(TlObject, TonConnectManifest):
             Name of the dApp
 
         icon (:class:`~pytdbot.types.Document`):
-            App icon in PNG or ICO format
+            App icon in PNG or ICO format; may be null if the dApp has no icon
 
     """
 
@@ -32425,7 +32778,7 @@ class TonConnectManifestInfo(TlObject, TonConnectManifest):
         self.name = name
         r"""Name of the dApp"""
         self.icon = icon
-        r"""App icon in PNG or ICO format"""
+        r"""App icon in PNG or ICO format; may be null if the dApp has no icon"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -35807,7 +36160,7 @@ class CommunityFullInfo(TlObject):
 
     Parameters:
         photo (:class:`~pytdbot.types.ChatPhoto`):
-            Photo of the community
+            Photo of the community; may be null
 
         chats (list[:class:`~pytdbot.types.CommunityChat`]):
             Chats belonging to the community
@@ -35837,7 +36190,7 @@ class CommunityFullInfo(TlObject):
         notification_settings: ChatNotificationSettings | None = None,
     ) -> None:
         self.photo = photo
-        r"""Photo of the community"""
+        r"""Photo of the community; may be null"""
         self.chats = chats or []
         r"""Chats belonging to the community"""
         self.administrator_count = administrator_count
@@ -36173,6 +36526,266 @@ class CommunityMemberChats(TlObject):
         d["joined_chat_ids"] = (
             [_decode(x, client) for x in v] if v is not None else None
         )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class CommunityAdministrator(TlObject):
+    r"""Describes an administrator of a community
+
+    Parameters:
+        user_id (:class:`int`):
+            Identifier of the user
+
+        status (:class:`~pytdbot.types.CommunityMemberStatus`):
+            Status of the user in the community; communityMemberStatusCreator or communityMemberStatusAdministrator
+
+    """
+
+    def __init__(
+        self,
+        *,
+        user_id: int | None = 0,
+        status: CommunityMemberStatusCreator
+        | CommunityMemberStatusAdministrator
+        | CommunityMemberStatusMember
+        | CommunityMemberStatusLeft
+        | CommunityMemberStatusBanned
+        | None = None,
+    ) -> None:
+        self.user_id = user_id
+        r"""Identifier of the user"""
+        self.status = status
+        r"""Status of the user in the community; communityMemberStatusCreator or communityMemberStatusAdministrator"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["communityAdministrator"]:
+        return "communityAdministrator"
+
+    @classmethod
+    def getClass(self) -> Literal["CommunityAdministrator"]:
+        return "CommunityAdministrator"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "user_id": self.user_id, "status": self.status}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> CommunityAdministrator | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("user_id")
+        d["user_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["status"] = _decode(data.get("status"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class CommunityAdministrators(TlObject):
+    r"""Represents a list of administrators of a community
+
+    Parameters:
+        administrators (list[:class:`~pytdbot.types.CommunityAdministrator`]):
+            List of the administrators
+
+    """
+
+    def __init__(
+        self, *, administrators: list[CommunityAdministrator] | None = None
+    ) -> None:
+        self.administrators = administrators or []
+        r"""List of the administrators"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["communityAdministrators"]:
+        return "communityAdministrators"
+
+    @classmethod
+    def getClass(self) -> Literal["CommunityAdministrators"]:
+        return "CommunityAdministrators"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "administrators": self.administrators}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> CommunityAdministrators | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("administrators")
+        d["administrators"] = [_decode(x, client) for x in v] if v is not None else None
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class CommunityBannedMember(TlObject):
+    r"""Describes a member banned in a community
+
+    Parameters:
+        member_id (:class:`~pytdbot.types.MessageSender`):
+            Identifier of the banned member
+
+        banned_by_user_id (:class:`int`):
+            Identifier of the user who banned the member
+
+        ban_date (:class:`int`):
+            Point in time \(Unix timestamp\) when the member was banned
+
+    """
+
+    def __init__(
+        self,
+        *,
+        member_id: MessageSenderUser | MessageSenderChat | None = None,
+        banned_by_user_id: int | None = 0,
+        ban_date: int | None = 0,
+    ) -> None:
+        self.member_id = member_id
+        r"""Identifier of the banned member"""
+        self.banned_by_user_id = banned_by_user_id
+        r"""Identifier of the user who banned the member"""
+        self.ban_date = ban_date
+        r"""Point in time \(Unix timestamp\) when the member was banned"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["communityBannedMember"]:
+        return "communityBannedMember"
+
+    @classmethod
+    def getClass(self) -> Literal["CommunityBannedMember"]:
+        return "CommunityBannedMember"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "member_id": self.member_id,
+            "banned_by_user_id": self.banned_by_user_id,
+            "ban_date": self.ban_date,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> CommunityBannedMember | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["member_id"] = _decode(data.get("member_id"), client)
+        v = data.get("banned_by_user_id")
+        d["banned_by_user_id"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("ban_date")
+        d["ban_date"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class CommunityBannedMembers(TlObject):
+    r"""Represents a list of members banned in a community
+
+    Parameters:
+        total_count (:class:`int`):
+            Approximate total number of banned members found
+
+        members (list[:class:`~pytdbot.types.CommunityBannedMember`]):
+            List of the banned members
+
+    """
+
+    def __init__(
+        self,
+        *,
+        total_count: int | None = 0,
+        members: list[CommunityBannedMember] | None = None,
+    ) -> None:
+        self.total_count = total_count
+        r"""Approximate total number of banned members found"""
+        self.members = members or []
+        r"""List of the banned members"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["communityBannedMembers"]:
+        return "communityBannedMembers"
+
+    @classmethod
+    def getClass(self) -> Literal["CommunityBannedMembers"]:
+        return "CommunityBannedMembers"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "total_count": self.total_count,
+            "members": self.members,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> CommunityBannedMembers | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("total_count")
+        d["total_count"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("members")
+        d["members"] = [_decode(x, client) for x in v] if v is not None else None
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -37049,6 +37662,104 @@ class User(TlObject):
         return self
 
 
+class BotProfileWidget(TlObject):
+    r"""Describes a widget that must be shown instead of the bot's profile
+
+    Parameters:
+        html (:class:`str`):
+            HTML code of the widget
+
+        public_data (:class:`str`):
+            Public data of the widget
+
+        chat_data (:class:`str`):
+            Data of the widget that is specific to the current user
+
+        is_bot_started (:class:`bool`):
+            True, if the current user has started the bot\. If false, then the widget must be initialized without information about the current user and their TON wallet, and can\_send\_queries is always false
+
+        can_send_queries (:class:`bool`):
+            True, if the widget can send queries to the bot
+
+        can_send_background_queries (:class:`bool`):
+            True, if the widget can send queries to the bot in the background
+
+    """
+
+    def __init__(
+        self,
+        *,
+        html: str | None = "",
+        public_data: str | None = "",
+        chat_data: str | None = "",
+        is_bot_started: bool | None = False,
+        can_send_queries: bool | None = False,
+        can_send_background_queries: bool | None = False,
+    ) -> None:
+        self.html = html
+        r"""HTML code of the widget"""
+        self.public_data = public_data
+        r"""Public data of the widget"""
+        self.chat_data = chat_data
+        r"""Data of the widget that is specific to the current user"""
+        self.is_bot_started = is_bot_started
+        r"""True, if the current user has started the bot\. If false, then the widget must be initialized without information about the current user and their TON wallet, and can\_send\_queries is always false"""
+        self.can_send_queries = can_send_queries
+        r"""True, if the widget can send queries to the bot"""
+        self.can_send_background_queries = can_send_background_queries
+        r"""True, if the widget can send queries to the bot in the background"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["botProfileWidget"]:
+        return "botProfileWidget"
+
+    @classmethod
+    def getClass(self) -> Literal["BotProfileWidget"]:
+        return "BotProfileWidget"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "html": self.html,
+            "public_data": self.public_data,
+            "chat_data": self.chat_data,
+            "is_bot_started": self.is_bot_started,
+            "can_send_queries": self.can_send_queries,
+            "can_send_background_queries": self.can_send_background_queries,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> BotProfileWidget | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["html"] = data.get("html", "")
+        d["public_data"] = data.get("public_data", "")
+        d["chat_data"] = data.get("chat_data", "")
+        d["is_bot_started"] = data.get("is_bot_started", False)
+        d["can_send_queries"] = data.get("can_send_queries", False)
+        d["can_send_background_queries"] = data.get(
+            "can_send_background_queries", False
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class BotInfo(TlObject):
     r"""Contains information about a bot
 
@@ -37110,6 +37821,9 @@ class BotInfo(TlObject):
         has_media_previews (:class:`bool`):
             True, if the bot has media previews
 
+        profile_widget (:class:`~pytdbot.types.BotProfileWidget`):
+            Widget that must be shown instead of the bot's profile; may be null if none
+
         edit_commands_link (:class:`~pytdbot.types.InternalLinkType`):
             The internal link that can be used to edit bot commands; may be null
 
@@ -37146,6 +37860,7 @@ class BotInfo(TlObject):
         can_get_revenue_statistics: bool | None = False,
         can_manage_emoji_status: bool | None = False,
         has_media_previews: bool | None = False,
+        profile_widget: BotProfileWidget | None = None,
         edit_commands_link: InternalLinkTypeAttachmentMenuBot
         | InternalLinkTypeAuthenticationCode
         | InternalLinkTypeBackground
@@ -37429,6 +38144,8 @@ class BotInfo(TlObject):
         r"""True, if the bot can manage the emoji status of the current user"""
         self.has_media_previews = has_media_previews
         r"""True, if the bot has media previews"""
+        self.profile_widget = profile_widget
+        r"""Widget that must be shown instead of the bot's profile; may be null if none"""
         self.edit_commands_link = edit_commands_link
         r"""The internal link that can be used to edit bot commands; may be null"""
         self.edit_description_link = edit_description_link
@@ -37474,6 +38191,7 @@ class BotInfo(TlObject):
             "can_get_revenue_statistics": self.can_get_revenue_statistics,
             "can_manage_emoji_status": self.can_manage_emoji_status,
             "has_media_previews": self.has_media_previews,
+            "profile_widget": self.profile_widget,
             "edit_commands_link": self.edit_commands_link,
             "edit_description_link": self.edit_description_link,
             "edit_description_media_link": self.edit_description_media_link,
@@ -37531,6 +38249,7 @@ class BotInfo(TlObject):
         d["can_get_revenue_statistics"] = data.get("can_get_revenue_statistics", False)
         d["can_manage_emoji_status"] = data.get("can_manage_emoji_status", False)
         d["has_media_previews"] = data.get("has_media_previews", False)
+        d["profile_widget"] = _decode(data.get("profile_widget"), client)
         d["edit_commands_link"] = _decode(data.get("edit_commands_link"), client)
         d["edit_description_link"] = _decode(data.get("edit_description_link"), client)
         d["edit_description_media_link"] = _decode(
@@ -41024,6 +41743,9 @@ class Supergroup(TlObject):
         show_message_sender (:class:`bool`):
             True, if messages sent to the channel have information about the sender user\. This field is only applicable to channels
 
+        is_hidden_from_chat_lists (:class:`bool`):
+            True, if the channel isn't shown in chat lists because the current user joined it only for the newsfeed\. This field is only applicable to channels
+
         join_to_send_messages (:class:`bool`):
             True, if users need to join the supergroup before they can send messages\. May be false only for discussion supergroups and channel direct messages groups
 
@@ -41091,6 +41813,7 @@ class Supergroup(TlObject):
         has_location: bool | None = False,
         sign_messages: bool | None = False,
         show_message_sender: bool | None = False,
+        is_hidden_from_chat_lists: bool | None = False,
         join_to_send_messages: bool | None = False,
         join_by_request: bool | None = False,
         is_slow_mode_enabled: bool | None = False,
@@ -41132,6 +41855,8 @@ class Supergroup(TlObject):
         r"""True, if messages sent to the channel contain the name of the sender\. This field is only applicable to channels"""
         self.show_message_sender = show_message_sender
         r"""True, if messages sent to the channel have information about the sender user\. This field is only applicable to channels"""
+        self.is_hidden_from_chat_lists = is_hidden_from_chat_lists
+        r"""True, if the channel isn't shown in chat lists because the current user joined it only for the newsfeed\. This field is only applicable to channels"""
         self.join_to_send_messages = join_to_send_messages
         r"""True, if users need to join the supergroup before they can send messages\. May be false only for discussion supergroups and channel direct messages groups"""
         self.join_by_request = join_by_request
@@ -41193,6 +41918,7 @@ class Supergroup(TlObject):
             "has_location": self.has_location,
             "sign_messages": self.sign_messages,
             "show_message_sender": self.show_message_sender,
+            "is_hidden_from_chat_lists": self.is_hidden_from_chat_lists,
             "join_to_send_messages": self.join_to_send_messages,
             "join_by_request": self.join_by_request,
             "is_slow_mode_enabled": self.is_slow_mode_enabled,
@@ -41235,6 +41961,7 @@ class Supergroup(TlObject):
         d["has_location"] = data.get("has_location", False)
         d["sign_messages"] = data.get("sign_messages", False)
         d["show_message_sender"] = data.get("show_message_sender", False)
+        d["is_hidden_from_chat_lists"] = data.get("is_hidden_from_chat_lists", False)
         d["join_to_send_messages"] = data.get("join_to_send_messages", False)
         d["join_by_request"] = data.get("join_by_request", False)
         d["is_slow_mode_enabled"] = data.get("is_slow_mode_enabled", False)
@@ -46871,6 +47598,917 @@ class ChatMessageCounts(TlObject):
         return self
 
 
+class NewsfeedPosition(TlObject):
+    r"""Describes a position in the newsfeed
+
+    Parameters:
+        date (:class:`int`):
+            Point in time \(Unix timestamp\) when the message was sent
+
+        chat_id (:class:`int`):
+            Identifier of the channel chat that sent the message
+
+        message_id (:class:`int`):
+            Identifier of the message
+
+    """
+
+    def __init__(
+        self,
+        *,
+        date: int | None = 0,
+        chat_id: int | None = 0,
+        message_id: int | None = 0,
+    ) -> None:
+        self.date = date
+        r"""Point in time \(Unix timestamp\) when the message was sent"""
+        self.chat_id = chat_id
+        r"""Identifier of the channel chat that sent the message"""
+        self.message_id = message_id
+        r"""Identifier of the message"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedPosition"]:
+        return "newsfeedPosition"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedPosition"]:
+        return "NewsfeedPosition"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "date": self.date,
+            "chat_id": self.chat_id,
+            "message_id": self.message_id,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedPosition | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("date")
+        d["date"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("chat_id")
+        d["chat_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("message_id")
+        d["message_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedItemMessage(TlObject, NewsfeedItem):
+    r"""A message
+
+    Parameters:
+        message (:class:`~pytdbot.types.Message`):
+            The message
+
+        recommendation_rank (:class:`int`):
+            1\-based rank of the message in the list of recommended messages
+
+    """
+
+    def __init__(
+        self, *, message: Message | None = None, recommendation_rank: int | None = 0
+    ) -> None:
+        self.message = message
+        r"""The message"""
+        self.recommendation_rank = recommendation_rank
+        r"""1\-based rank of the message in the list of recommended messages"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedItemMessage"]:
+        return "newsfeedItemMessage"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedItem"]:
+        return "NewsfeedItem"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "message": self.message,
+            "recommendation_rank": self.recommendation_rank,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedItemMessage | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["message"] = _decode(data.get("message"), client)
+        v = data.get("recommendation_rank")
+        d["recommendation_rank"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedItemMessageAlbum(TlObject, NewsfeedItem):
+    r"""An album of messages
+
+    Parameters:
+        messages (list[:class:`~pytdbot.types.Message`]):
+            The messages in the album in the order of increasing message identifiers
+
+        first_recommendation_rank (:class:`int`):
+            1\-based rank of the first message of the album in the list of recommended messages; the other messages of the album have consecutive ranks
+
+    """
+
+    def __init__(
+        self,
+        *,
+        messages: list[Message] | None = None,
+        first_recommendation_rank: int | None = 0,
+    ) -> None:
+        self.messages = messages or []
+        r"""The messages in the album in the order of increasing message identifiers"""
+        self.first_recommendation_rank = first_recommendation_rank
+        r"""1\-based rank of the first message of the album in the list of recommended messages; the other messages of the album have consecutive ranks"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedItemMessageAlbum"]:
+        return "newsfeedItemMessageAlbum"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedItem"]:
+        return "NewsfeedItem"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "messages": self.messages,
+            "first_recommendation_rank": self.first_recommendation_rank,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedItemMessageAlbum | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("messages")
+        d["messages"] = [_decode(x, client) for x in v] if v is not None else None
+        v = data.get("first_recommendation_rank")
+        d["first_recommendation_rank"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedItemInterestCategories(TlObject, NewsfeedItem):
+    r"""A block for choosing interest categories of the user\. Use getNewsfeedInterestCategories to get the list of available interest categories"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedItemInterestCategories"]:
+        return "newsfeedItemInterestCategories"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedItem"]:
+        return "NewsfeedItem"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedItemInterestCategories | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedRecommendations(TlObject):
+    r"""Contains a list of recommended messages from the newsfeed
+
+    Parameters:
+        recommendation_id (:class:`int`):
+            Unique identifier of the list of recommendations
+
+        items (list[:class:`~pytdbot.types.NewsfeedItem`]):
+            The list of recommended items
+
+    """
+
+    def __init__(
+        self,
+        *,
+        recommendation_id: int | None = 0,
+        items: list[NewsfeedItem] | None = None,
+    ) -> None:
+        self.recommendation_id = recommendation_id
+        r"""Unique identifier of the list of recommendations"""
+        self.items = items or []
+        r"""The list of recommended items"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedRecommendations"]:
+        return "newsfeedRecommendations"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedRecommendations"]:
+        return "NewsfeedRecommendations"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "recommendation_id": self.recommendation_id,
+            "items": self.items,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedRecommendations | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("recommendation_id")
+        d["recommendation_id"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("items")
+        d["items"] = [_decode(x, client) for x in v] if v is not None else None
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedRecommendation(TlObject):
+    r"""Describes a message recommendation from the newsfeed
+
+    Parameters:
+        recommendation_id (:class:`int`):
+            Identifier of the list of recommendations
+
+        rank (:class:`int`):
+            Rank of the recommended message in the list of recommendations
+
+    """
+
+    def __init__(
+        self, *, recommendation_id: int | None = 0, rank: int | None = 0
+    ) -> None:
+        self.recommendation_id = recommendation_id
+        r"""Identifier of the list of recommendations"""
+        self.rank = rank
+        r"""Rank of the recommended message in the list of recommendations"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedRecommendation"]:
+        return "newsfeedRecommendation"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedRecommendation"]:
+        return "NewsfeedRecommendation"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "recommendation_id": self.recommendation_id,
+            "rank": self.rank,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedRecommendation | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("recommendation_id")
+        d["recommendation_id"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("rank")
+        d["rank"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedInterestCategory(TlObject):
+    r"""Describes an interest category used to recommend messages for the newsfeed
+
+    Parameters:
+        id (:class:`int`):
+            Unique identifier of the category
+
+        title (:class:`str`):
+            Title of the category
+
+        emoji (:class:`str`):
+            Emoji corresponding to the category; may be empty
+
+        custom_emoji_id (:class:`int`):
+            Identifier of the custom emoji corresponding to the category; 0 if none
+
+    """
+
+    def __init__(
+        self,
+        *,
+        id: int | None = 0,
+        title: str | None = "",
+        emoji: str | None = "",
+        custom_emoji_id: int | None = 0,
+    ) -> None:
+        self.id = id
+        r"""Unique identifier of the category"""
+        self.title = title
+        r"""Title of the category"""
+        self.emoji = emoji
+        r"""Emoji corresponding to the category; may be empty"""
+        self.custom_emoji_id = custom_emoji_id
+        r"""Identifier of the custom emoji corresponding to the category; 0 if none"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedInterestCategory"]:
+        return "newsfeedInterestCategory"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedInterestCategory"]:
+        return "NewsfeedInterestCategory"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "id": self.id,
+            "title": self.title,
+            "emoji": self.emoji,
+            "custom_emoji_id": self.custom_emoji_id,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedInterestCategory | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("id")
+        d["id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["title"] = data.get("title", "")
+        d["emoji"] = data.get("emoji", "")
+        v = data.get("custom_emoji_id")
+        d["custom_emoji_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedInterestCategories(TlObject):
+    r"""Contains a list of interest categories
+
+    Parameters:
+        categories (list[:class:`~pytdbot.types.NewsfeedInterestCategory`]):
+            List of available interest categories
+
+        selected_category_ids (list[:class:`int`]):
+            Identifiers of the interest categories chosen by the current user
+
+    """
+
+    def __init__(
+        self,
+        *,
+        categories: list[NewsfeedInterestCategory] | None = None,
+        selected_category_ids: list[int] | None = None,
+    ) -> None:
+        self.categories = categories or []
+        r"""List of available interest categories"""
+        self.selected_category_ids = selected_category_ids or []
+        r"""Identifiers of the interest categories chosen by the current user"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedInterestCategories"]:
+        return "newsfeedInterestCategories"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedInterestCategories"]:
+        return "NewsfeedInterestCategories"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "categories": self.categories,
+            "selected_category_ids": self.selected_category_ids,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedInterestCategories | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("categories")
+        d["categories"] = [_decode(x, client) for x in v] if v is not None else None
+        v = data.get("selected_category_ids")
+        d["selected_category_ids"] = (
+            [_decode(x, client) for x in v] if v is not None else None
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionShareMessage(TlObject, NewsfeedAction):
+    r"""The message was shared outside of the app"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionShareMessage"]:
+        return "newsfeedActionShareMessage"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionShareMessage | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionCopyMessageLink(TlObject, NewsfeedAction):
+    r"""A link to the message was copied"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionCopyMessageLink"]:
+        return "newsfeedActionCopyMessageLink"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionCopyMessageLink | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionOpenLink(TlObject, NewsfeedAction):
+    r"""A link from the message was opened
+
+    Parameters:
+        is_in_app (:class:`bool`):
+            Pass true if the link was opened in the in\-app browser; pass false if the link was opened in an external browser
+
+    """
+
+    def __init__(self, *, is_in_app: bool | None = False) -> None:
+        self.is_in_app = is_in_app
+        r"""Pass true if the link was opened in the in\-app browser; pass false if the link was opened in an external browser"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionOpenLink"]:
+        return "newsfeedActionOpenLink"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "is_in_app": self.is_in_app}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionOpenLink | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["is_in_app"] = data.get("is_in_app", False)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionOpenMedia(TlObject, NewsfeedAction):
+    r"""A media file from the message was opened
+
+    Parameters:
+        file_type (:class:`~pytdbot.types.FileType`):
+            Type of the opened file; must be one of fileTypeAnimation, fileTypeAudio, fileTypeDocument, fileTypePhoto, fileTypeVideo, fileTypeVideoNote, or fileTypeVoiceNote
+
+    """
+
+    def __init__(
+        self,
+        *,
+        file_type: FileTypeNone
+        | FileTypeAnimation
+        | FileTypeAudio
+        | FileTypeDocument
+        | FileTypeLivePhotoVideo
+        | FileTypeNotificationSound
+        | FileTypePhoto
+        | FileTypePhotoStory
+        | FileTypeProfilePhoto
+        | FileTypeSecret
+        | FileTypeSecretThumbnail
+        | FileTypeSecure
+        | FileTypeSelfDestructingLivePhotoVideo
+        | FileTypeSelfDestructingPhoto
+        | FileTypeSelfDestructingVideo
+        | FileTypeSelfDestructingVideoNote
+        | FileTypeSelfDestructingVoiceNote
+        | FileTypeSticker
+        | FileTypeThumbnail
+        | FileTypeUnknown
+        | FileTypeVideo
+        | FileTypeVideoNote
+        | FileTypeVideoStory
+        | FileTypeVoiceNote
+        | FileTypeWallpaper
+        | None = None,
+    ) -> None:
+        self.file_type = file_type
+        r"""Type of the opened file; must be one of fileTypeAnimation, fileTypeAudio, fileTypeDocument, fileTypePhoto, fileTypeVideo, fileTypeVideoNote, or fileTypeVoiceNote"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionOpenMedia"]:
+        return "newsfeedActionOpenMedia"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "file_type": self.file_type}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionOpenMedia | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["file_type"] = _decode(data.get("file_type"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionHideChat(TlObject, NewsfeedAction):
+    r"""The chat was hidden in the newsfeed"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionHideChat"]:
+        return "newsfeedActionHideChat"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionHideChat | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionOpenChat(TlObject, NewsfeedAction):
+    r"""The chat was opened from the newsfeed"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionOpenChat"]:
+        return "newsfeedActionOpenChat"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionOpenChat | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionOpenMessage(TlObject, NewsfeedAction):
+    r"""The message was opened in the chat"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionOpenMessage"]:
+        return "newsfeedActionOpenMessage"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionOpenMessage | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedActionOpenInstantView(TlObject, NewsfeedAction):
+    r"""An Instant View of a link from the message was opened"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedActionOpenInstantView"]:
+        return "newsfeedActionOpenInstantView"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedAction"]:
+        return "NewsfeedAction"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedActionOpenInstantView | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class BusinessMessage(TlObject):
     r"""Describes a message from a business account as received by a bot
 
@@ -47402,6 +49040,90 @@ class MessageSourceScreenshot(TlObject, MessageSource):
         return self
 
 
+class MessageSourceNewsfeed(TlObject, MessageSource):
+    r"""The message is from the newsfeed, including recommended messages"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["messageSourceNewsfeed"]:
+        return "messageSourceNewsfeed"
+
+    @classmethod
+    def getClass(self) -> Literal["MessageSource"]:
+        return "MessageSource"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> MessageSourceNewsfeed | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class MessageSourceStory(TlObject, MessageSource):
+    r"""The message is from a story; for example, the message was reposted to a story"""
+
+    def __init__(self) -> None:
+        pass
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["messageSourceStory"]:
+        return "messageSourceStory"
+
+    @classmethod
+    def getClass(self) -> Literal["MessageSource"]:
+        return "MessageSource"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType()}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> MessageSourceStory | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class MessageSourceOther(TlObject, MessageSource):
     r"""The message is from some other source"""
 
@@ -47517,13 +49239,13 @@ class SponsoredMessage(TlObject):
 
     Parameters:
         message_id (:class:`int`):
-            Message identifier; unique for the chat to which the sponsored message belongs among both ordinary and sponsored messages
+            Message identifier; unique for the chat to which the sponsored message belongs among both ordinary and sponsored messages, or unique among all sponsored messages from the newsfeed
 
         is_recommended (:class:`bool`):
             True, if the message needs to be labeled as \"recommended\" instead of \"sponsored\"
 
         can_be_reported (:class:`bool`):
-            True, if the message can be reported to Telegram moderators through reportChatSponsoredMessage
+            True, if the message can be reported to Telegram moderators through reportChatSponsoredMessage or reportNewsfeedSponsoredMessage
 
         content (:class:`~pytdbot.types.MessageContent`):
             Content of the message\. Currently, can only be of the types messageText, messageAnimation, messagePhoto, or messageVideo\. Video messages can be viewed fullscreen\. The content must be fully downloaded before the message is shown
@@ -47674,11 +49396,11 @@ class SponsoredMessage(TlObject):
         additional_info: str | None = "",
     ) -> None:
         self.message_id = message_id
-        r"""Message identifier; unique for the chat to which the sponsored message belongs among both ordinary and sponsored messages"""
+        r"""Message identifier; unique for the chat to which the sponsored message belongs among both ordinary and sponsored messages, or unique among all sponsored messages from the newsfeed"""
         self.is_recommended = is_recommended
         r"""True, if the message needs to be labeled as \"recommended\" instead of \"sponsored\""""
         self.can_be_reported = can_be_reported
-        r"""True, if the message can be reported to Telegram moderators through reportChatSponsoredMessage"""
+        r"""True, if the message can be reported to Telegram moderators through reportChatSponsoredMessage or reportNewsfeedSponsoredMessage"""
         self.content = content
         r"""Content of the message\. Currently, can only be of the types messageText, messageAnimation, messagePhoto, or messageVideo\. Video messages can be viewed fullscreen\. The content must be fully downloaded before the message is shown"""
         self.sponsor = sponsor
@@ -47812,6 +49534,85 @@ class SponsoredMessages(TlObject):
         d = self.__dict__
         v = data.get("messages")
         d["messages"] = [_decode(x, client) for x in v] if v is not None else None
+        v = data.get("messages_between")
+        d["messages_between"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedSponsoredMessages(TlObject):
+    r"""Contains a list of sponsored messages to be shown in the newsfeed
+
+    Parameters:
+        messages (list[:class:`~pytdbot.types.SponsoredMessage`]):
+            List of sponsored messages
+
+        messages_before_first (:class:`int`):
+            The minimum number of messages from the newsfeed to be shown before the first sponsored message
+
+        messages_between (:class:`int`):
+            The minimum number of messages from the newsfeed to be shown between sponsored messages\. Sponsored messages must be shown at least two screens apart
+
+    """
+
+    def __init__(
+        self,
+        *,
+        messages: list[SponsoredMessage] | None = None,
+        messages_before_first: int | None = 0,
+        messages_between: int | None = 0,
+    ) -> None:
+        self.messages = messages or []
+        r"""List of sponsored messages"""
+        self.messages_before_first = messages_before_first
+        r"""The minimum number of messages from the newsfeed to be shown before the first sponsored message"""
+        self.messages_between = messages_between
+        r"""The minimum number of messages from the newsfeed to be shown between sponsored messages\. Sponsored messages must be shown at least two screens apart"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedSponsoredMessages"]:
+        return "newsfeedSponsoredMessages"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedSponsoredMessages"]:
+        return "NewsfeedSponsoredMessages"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "messages": self.messages,
+            "messages_before_first": self.messages_before_first,
+            "messages_between": self.messages_between,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedSponsoredMessages | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("messages")
+        d["messages"] = [_decode(x, client) for x in v] if v is not None else None
+        v = data.get("messages_before_first")
+        d["messages_before_first"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
         v = data.get("messages_between")
         d["messages_between"] = (
             v if v.__class__ is int else (0 if v is None else int(v))
@@ -50934,6 +52735,9 @@ class Chat(TlObject):
         is_marked_as_unread (:class:`bool`):
             True, if the chat is marked as unread
 
+        is_marked_as_spam (:class:`bool`):
+            True, if the chat was automatically marked as spam\. The mark can be removed using markChatAsNotSpam
+
         view_as_topics (:class:`bool`):
             True, if the chat is a forum supergroup that must be shown in the \"View as topics\" mode, or the Saved Messages chat that must be shown in the \"View as chats\" mode
 
@@ -51042,6 +52846,7 @@ class Chat(TlObject):
         has_protected_content: bool | None = False,
         is_translatable: bool | None = False,
         is_marked_as_unread: bool | None = False,
+        is_marked_as_spam: bool | None = False,
         view_as_topics: bool | None = False,
         has_scheduled_messages: bool | None = False,
         has_welcome_messages: bool | None = False,
@@ -51115,6 +52920,8 @@ class Chat(TlObject):
         r"""True, if translation of all messages in the chat must be suggested to the user"""
         self.is_marked_as_unread = is_marked_as_unread
         r"""True, if the chat is marked as unread"""
+        self.is_marked_as_spam = is_marked_as_spam
+        r"""True, if the chat was automatically marked as spam\. The mark can be removed using markChatAsNotSpam"""
         self.view_as_topics = view_as_topics
         r"""True, if the chat is a forum supergroup that must be shown in the \"View as topics\" mode, or the Saved Messages chat that must be shown in the \"View as chats\" mode"""
         self.has_scheduled_messages = has_scheduled_messages
@@ -51205,6 +53012,7 @@ class Chat(TlObject):
             "has_protected_content": self.has_protected_content,
             "is_translatable": self.is_translatable,
             "is_marked_as_unread": self.is_marked_as_unread,
+            "is_marked_as_spam": self.is_marked_as_spam,
             "view_as_topics": self.view_as_topics,
             "has_scheduled_messages": self.has_scheduled_messages,
             "has_welcome_messages": self.has_welcome_messages,
@@ -51273,6 +53081,7 @@ class Chat(TlObject):
         d["has_protected_content"] = data.get("has_protected_content", False)
         d["is_translatable"] = data.get("is_translatable", False)
         d["is_marked_as_unread"] = data.get("is_marked_as_unread", False)
+        d["is_marked_as_spam"] = data.get("is_marked_as_spam", False)
         d["view_as_topics"] = data.get("view_as_topics", False)
         d["has_scheduled_messages"] = data.get("has_scheduled_messages", False)
         d["has_welcome_messages"] = data.get("has_welcome_messages", False)
@@ -63187,13 +64996,13 @@ class LinkPreviewTypeApp(TlObject, LinkPreviewType):
 
     Parameters:
         photo (:class:`~pytdbot.types.Photo`):
-            Photo for the app
+            Photo for the app; may be null
 
     """
 
     def __init__(self, *, photo: Photo | None = None) -> None:
         self.photo = photo
-        r"""Photo for the app"""
+        r"""Photo for the app; may be null"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -73165,7 +74974,7 @@ class MessageRichMessage(TlObject, MessageContent):
 
 
 class MessageAnimation(TlObject, MessageContent):
-    r"""An animation message \(GIF\-style\)\.
+    r"""An animation message \(GIF\-style\)
 
     Parameters:
         animation (:class:`~pytdbot.types.Animation`):
@@ -86490,7 +88299,7 @@ class InputMessageRichMessage(TlObject, InputMessageContent):
 
 
 class InputMessageAnimation(TlObject, InputMessageContent):
-    r"""An animation message \(GIF\-style\)\.
+    r"""An animation message \(GIF\-style\)
 
     Parameters:
         animation (:class:`~pytdbot.types.InputAnimation`):
@@ -97882,6 +99691,64 @@ class CallServer(TlObject):
         v = data.get("port")
         d["port"] = v if v.__class__ is int else (0 if v is None else int(v))
         d["type"] = _decode(data.get("type"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class CallPacketRecoveryModel(TlObject):
+    r"""Describes a model for recovery of lost packets in calls
+
+    Parameters:
+        version (:class:`int`):
+            Version of the model
+
+        model (:class:`~pytdbot.types.Document`):
+            File with the model
+
+    """
+
+    def __init__(
+        self, *, version: int | None = 0, model: Document | None = None
+    ) -> None:
+        self.version = version
+        r"""Version of the model"""
+        self.model = model
+        r"""File with the model"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["callPacketRecoveryModel"]:
+        return "callPacketRecoveryModel"
+
+    @classmethod
+    def getClass(self) -> Literal["CallPacketRecoveryModel"]:
+        return "CallPacketRecoveryModel"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "version": self.version, "model": self.model}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> CallPacketRecoveryModel | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("version")
+        d["version"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["model"] = _decode(data.get("model"), client)
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -119448,7 +121315,7 @@ class PushMessageContentHidden(TlObject, PushMessageContent):
 
 
 class PushMessageContentAnimation(TlObject, PushMessageContent):
-    r"""An animation message \(GIF\-style\)\.
+    r"""An animation message \(GIF\-style\)
 
     Parameters:
         animation (:class:`~pytdbot.types.Animation`):
@@ -143186,7 +145053,7 @@ class UpdateMessageFactCheck(TlObject, Update):
             Message identifier
 
         fact_check (:class:`~pytdbot.types.FactCheck`):
-            The new fact\-check
+            The new fact\-check; may be null if none
 
     """
 
@@ -143202,7 +145069,7 @@ class UpdateMessageFactCheck(TlObject, Update):
         self.message_id = message_id
         r"""Message identifier"""
         self.fact_check = fact_check
-        r"""The new fact\-check"""
+        r"""The new fact\-check; may be null if none"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -143260,7 +145127,7 @@ class UpdateMessageSuggestedPostInfo(TlObject, Update):
             Message identifier
 
         suggested_post_info (:class:`~pytdbot.types.SuggestedPostInfo`):
-            The new information about the suggested post
+            The new information about the suggested post; may be null if the message is no longer a suggested post
 
     """
 
@@ -143276,7 +145143,7 @@ class UpdateMessageSuggestedPostInfo(TlObject, Update):
         self.message_id = message_id
         r"""Message identifier"""
         self.suggested_post_info = suggested_post_info
-        r"""The new information about the suggested post"""
+        r"""The new information about the suggested post; may be null if the message is no longer a suggested post"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -145549,6 +147416,68 @@ class UpdateChatIsMarkedAsUnread(TlObject, Update):
         return self
 
 
+class UpdateChatIsMarkedAsSpam(TlObject, Update):
+    r"""A chat was automatically marked as spam or the mark was removed
+
+    Parameters:
+        chat_id (:class:`int`):
+            Chat identifier
+
+        is_marked_as_spam (:class:`bool`):
+            New value of is\_marked\_as\_spam
+
+    """
+
+    def __init__(
+        self, *, chat_id: int | None = 0, is_marked_as_spam: bool | None = False
+    ) -> None:
+        self.chat_id = chat_id
+        r"""Chat identifier"""
+        self.is_marked_as_spam = is_marked_as_spam
+        r"""New value of is\_marked\_as\_spam"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["updateChatIsMarkedAsSpam"]:
+        return "updateChatIsMarkedAsSpam"
+
+    @classmethod
+    def getClass(self) -> Literal["Update"]:
+        return "Update"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "chat_id": self.chat_id,
+            "is_marked_as_spam": self.is_marked_as_spam,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> UpdateChatIsMarkedAsSpam | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("chat_id")
+        d["chat_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["is_marked_as_spam"] = data.get("is_marked_as_spam", False)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class UpdateChatViewAsTopics(TlObject, Update):
     r"""A chat's default appearance has changed
 
@@ -145868,6 +147797,71 @@ class UpdateChatFolders(TlObject, Update):
             v if v.__class__ is int else (0 if v is None else int(v))
         )
         d["are_tags_enabled"] = data.get("are_tags_enabled", False)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class UpdateNewsfeedReadPosition(TlObject, Update):
+    r"""The position of the last read message in the newsfeed has changed
+
+    Parameters:
+        chat_folder_id (:class:`int`):
+            Identifier of the chat folder to which the newsfeed belongs; 0 for the newsfeed of all joined channels
+
+        read_position (:class:`~pytdbot.types.NewsfeedPosition`):
+            The new position of the last read message
+
+    """
+
+    def __init__(
+        self,
+        *,
+        chat_folder_id: int | None = 0,
+        read_position: NewsfeedPosition | None = None,
+    ) -> None:
+        self.chat_folder_id = chat_folder_id
+        r"""Identifier of the chat folder to which the newsfeed belongs; 0 for the newsfeed of all joined channels"""
+        self.read_position = read_position
+        r"""The new position of the last read message"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["updateNewsfeedReadPosition"]:
+        return "updateNewsfeedReadPosition"
+
+    @classmethod
+    def getClass(self) -> Literal["Update"]:
+        return "Update"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "chat_folder_id": self.chat_folder_id,
+            "read_position": self.read_position,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> UpdateNewsfeedReadPosition | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("chat_folder_id")
+        d["chat_folder_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["read_position"] = _decode(data.get("read_position"), client)
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -154767,6 +156761,100 @@ class UpdateNewWidgetCopyQuery(TlObject, Update, WidgetQueryBoundMethods):
         d["data"] = b64decode(v) if v.__class__ is str else (b"" if v is None else v)
         v = data.get("widget_id")
         d["widget_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["wallet_card"] = _decode(data.get("wallet_card"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class UpdateNewBotProfileWidgetQuery(TlObject, Update):
+    r"""A new incoming query from the profile widget of the bot; for bots only
+
+    Parameters:
+        id (:class:`int`):
+            Unique query identifier
+
+        sender_user_id (:class:`int`):
+            Identifier of the user who sent the query
+
+        query_type (:class:`~pytdbot.types.WidgetQueryType`):
+            Type of the query
+
+        data (:class:`bytes`):
+            Data of the query
+
+        wallet_card (:class:`~pytdbot.types.TonWalletCard`):
+            TON wallet card of the user who sent the query; may be null if none
+
+    """
+
+    def __init__(
+        self,
+        *,
+        id: int | None = 0,
+        sender_user_id: int | None = 0,
+        query_type: WidgetQueryTypeData
+        | WidgetQueryTypeSignData
+        | WidgetQueryTypeSentTransaction
+        | None = None,
+        data: bytes | None = b"",
+        wallet_card: TonWalletCard | None = None,
+    ) -> None:
+        self.id = id
+        r"""Unique query identifier"""
+        self.sender_user_id = sender_user_id
+        r"""Identifier of the user who sent the query"""
+        self.query_type = query_type
+        r"""Type of the query"""
+        self.data = data
+        r"""Data of the query"""
+        self.wallet_card = wallet_card
+        r"""TON wallet card of the user who sent the query; may be null if none"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["updateNewBotProfileWidgetQuery"]:
+        return "updateNewBotProfileWidgetQuery"
+
+    @classmethod
+    def getClass(self) -> Literal["Update"]:
+        return "Update"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "id": self.id,
+            "sender_user_id": self.sender_user_id,
+            "query_type": self.query_type,
+            "data": self.data,
+            "wallet_card": self.wallet_card,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> UpdateNewBotProfileWidgetQuery | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("id")
+        d["id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("sender_user_id")
+        d["sender_user_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["query_type"] = _decode(data.get("query_type"), client)
+        v = data.get("data")
+        d["data"] = b64decode(v) if v.__class__ is str else (b"" if v is None else v)
         d["wallet_card"] = _decode(data.get("wallet_card"), client)
         d["extra_id"] = data.get("@extra")
 

@@ -1,7 +1,7 @@
 {
     "name": "Auto-generated JSON TDLib API for Pytdbot ~ https://github.com/pytdbot/client",
-    "version": "1.8.71",
-    "commit_hash": "f10611ee1f03f91ddae8185483a1ccfd3d664668",
+    "version": "1.8.72",
+    "commit_hash": "13dc0eb1222c037858df722cb0141ec436bb23b2",
     "classes": {
         "AuthenticationCodeType": {
             "description": "Provides information about the method by which an authentication code is delivered to the user",
@@ -370,7 +370,7 @@
             "functions": []
         },
         "GiftOnChainSaleTransaction": {
-            "description": "Describes a transaction that must be sent from the TON wallet of the current user to buy an upgraded gift on-chain, put it up for sale, change its price, or cancel its sale",
+            "description": "Describes a transaction that must be sent from the TON wallet of the current user",
             "types": [
                 "giftOnChainSaleTransactionFragment",
                 "giftOnChainSaleTransactionFixedPrice"
@@ -551,6 +551,9 @@
                 "tonWalletTransactionTypeTelegramGiftOfferCancellation",
                 "tonWalletTransactionTypeTelegramGiftOfferDecline",
                 "tonWalletTransactionTypeTelegramGiftOfferExpiration",
+                "tonWalletTransactionTypeStakingDeposit",
+                "tonWalletTransactionTypeStakingWithdrawal",
+                "tonWalletTransactionTypeStakingWithdrawalRequest",
                 "tonWalletTransactionTypeKeyChange"
             ],
             "functions": []
@@ -716,6 +719,7 @@
             ],
             "functions": [
                 "joinChat",
+                "toggleChatIsHiddenFromChatLists",
                 "joinChatByInviteLink"
             ]
         },
@@ -841,6 +845,29 @@
             ],
             "functions": []
         },
+        "NewsfeedItem": {
+            "description": "Describes an item in the list of recommended messages from the newsfeed",
+            "types": [
+                "newsfeedItemMessage",
+                "newsfeedItemMessageAlbum",
+                "newsfeedItemInterestCategories"
+            ],
+            "functions": []
+        },
+        "NewsfeedAction": {
+            "description": "Describes an action with a message or a chat from the newsfeed that can't be observed by the server",
+            "types": [
+                "newsfeedActionShareMessage",
+                "newsfeedActionCopyMessageLink",
+                "newsfeedActionOpenLink",
+                "newsfeedActionOpenMedia",
+                "newsfeedActionHideChat",
+                "newsfeedActionOpenChat",
+                "newsfeedActionOpenMessage",
+                "newsfeedActionOpenInstantView"
+            ],
+            "functions": []
+        },
         "MessageSource": {
             "description": "Describes source of a message",
             "types": [
@@ -854,6 +881,8 @@
                 "messageSourceChatEventLog",
                 "messageSourceNotification",
                 "messageSourceScreenshot",
+                "messageSourceNewsfeed",
+                "messageSourceStory",
                 "messageSourceOther"
             ],
             "functions": []
@@ -870,7 +899,8 @@
             "functions": [
                 "reportChatSponsoredMessage",
                 "reportSponsoredChat",
-                "reportVideoMessageAdvertisement"
+                "reportVideoMessageAdvertisement",
+                "reportNewsfeedSponsoredMessage"
             ]
         },
         "DraftMessageContent": {
@@ -3042,11 +3072,13 @@
                 "updateChatHasProtectedContent",
                 "updateChatIsTranslatable",
                 "updateChatIsMarkedAsUnread",
+                "updateChatIsMarkedAsSpam",
                 "updateChatViewAsTopics",
                 "updateChatBlockList",
                 "updateChatHasScheduledMessages",
                 "updateChatHasWelcomeMessages",
                 "updateChatFolders",
+                "updateNewsfeedReadPosition",
                 "updateChatOnlineMemberCount",
                 "updateSavedMessagesTopic",
                 "updateSavedMessagesTopicCount",
@@ -3180,6 +3212,7 @@
                 "updateNewWidgetQuery",
                 "updateNewInlineWidgetQuery",
                 "updateNewWidgetCopyQuery",
+                "updateNewBotProfileWidgetQuery",
                 "updateNewShippingQuery",
                 "updateNewPreCheckoutQuery",
                 "updateNewCustomEvent",
@@ -3954,8 +3987,8 @@
             "description": "The user is unregistered and needs to accept the terms of service and enter their first name and last name to finish registration. Call registerUser to accept the terms of service and provide the data",
             "args": {
                 "terms_of_service": {
-                    "description": "Telegram terms of service",
-                    "is_optional": false,
+                    "description": "Telegram terms of service; may be null if there are no terms of service to accept",
+                    "is_optional": true,
                     "type": "termsOfService"
                 }
             },
@@ -7326,7 +7359,7 @@
             "description": "Describes price of a suggested post in TON Grams",
             "args": {
                 "gram_cent_count": {
-                    "description": "The amount of 1/100 of a Gram expected to be paid for the post; getOption(\"suggested_post_gram_cent_count_min\")-getOption(\"suggested_post_gram_cent_count_max\")",
+                    "description": "The amount of 1/100 of a Gram expected to be paid for the post",
                     "is_optional": false,
                     "type": "int53"
                 }
@@ -7383,7 +7416,7 @@
             "description": "Contains information about a post to suggest",
             "args": {
                 "price": {
-                    "description": "Price of the suggested post; pass null to suggest a post without payment. If the current user isn't an administrator of the channel direct messages chat and doesn't have enough funds to pay for the post, then the error \"BALANCE_TOO_LOW\" will be returned immediately",
+                    "description": "Price of the suggested post; pass null to suggest a post without payment; suggestedPostPriceGram isn't supported. If the current user isn't an administrator of the channel direct messages chat and doesn't have enough funds to pay for the post, then the error \"BALANCE_TOO_LOW\" will be returned immediately",
                     "is_optional": true,
                     "type": "SuggestedPostPrice"
                 },
@@ -7451,8 +7484,8 @@
                     "type": "string"
                 },
                 "photo": {
-                    "description": "Subscription invoice photo",
-                    "is_optional": false,
+                    "description": "Subscription invoice photo; may be null",
+                    "is_optional": true,
                     "type": "photo"
                 },
                 "invoice_link": {
@@ -8612,6 +8645,11 @@
                     "is_optional": false,
                     "type": "Bool"
                 },
+                "is_new": {
+                    "description": "True, if the gift is new and must be marked with a \"NEW\" badge",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
                 "auction_info": {
                     "description": "Information about the auction at which the gift can be purchased; may be null if the gift can be purchased directly",
                     "is_optional": true,
@@ -9062,8 +9100,8 @@
             "description": "Contains result of gift upgrading",
             "args": {
                 "gift": {
-                    "description": "The upgraded gift",
-                    "is_optional": false,
+                    "description": "The upgraded gift; may be null for bots",
+                    "is_optional": true,
                     "type": "upgradedGift"
                 },
                 "received_gift_id": {
@@ -9315,7 +9353,7 @@
             "description": "Describes gifts available for resale",
             "args": {
                 "total_count": {
-                    "description": "Total number of gifts found",
+                    "description": "Approximate total number of gifts found",
                     "is_optional": false,
                     "type": "int32"
                 },
@@ -11406,6 +11444,68 @@
             },
             "type": "TonWalletCard"
         },
+        "tonWalletStakingInfo": {
+            "description": "Contains information about staking of TON Grams from the TON wallet of the current user",
+            "args": {
+                "is_halted": {
+                    "description": "True, if staking is temporarily halted; all staking operations are unavailable",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "are_deposits_closed": {
+                    "description": "True, if new deposits aren't accepted; staked TON Grams can still be withdrawn",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "annual_rate": {
+                    "description": "Estimated annual rate of return for the current staking round as a fraction; for example, 0.114 means 11.4% per year. The rate isn't guaranteed",
+                    "is_optional": false,
+                    "type": "double"
+                },
+                "staked_amount": {
+                    "description": "The current value of staked TON Grams, in the smallest units of TON Grams; grows automatically as staking rewards are received",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "available_amount": {
+                    "description": "The part of staked_amount that can be withdrawn immediately, in the smallest units of TON Grams",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "pending_amount": {
+                    "description": "The amount that will be automatically received after the end of the current staking round, in the smallest units of TON Grams",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "round_close_date": {
+                    "description": "Point in time (Unix timestamp) when the current staking round ends",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "TonWalletStakingInfo"
+        },
+        "tonWalletStakingTransaction": {
+            "description": "Describes a staking transaction that must be sent from the TON wallet of the current user. The transaction must be signed with the default send mode for regular transfers and sent using sendTonWalletTransaction",
+            "args": {
+                "destination_address": {
+                    "description": "Address on the TON blockchain to which the message must be sent",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "gram_amount": {
+                    "description": "The amount that must be attached to the message, in the smallest units of TON Grams; must be used without any changes",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "body": {
+                    "description": "Body of the message",
+                    "is_optional": false,
+                    "type": "bytes"
+                }
+            },
+            "type": "TonWalletStakingTransaction"
+        },
         "inputTonWalletCardSticker": {
             "description": "Describes a sticker to be placed on the TON wallet card of the current user",
             "args": {
@@ -11787,6 +11887,33 @@
             },
             "type": "TonWalletTransactionType"
         },
+        "tonWalletTransactionTypeStakingDeposit": {
+            "description": "TON Grams were deposited for staking",
+            "args": {
+                "amount": {
+                    "description": "The deposited amount, in the smallest units of TON Grams; always negative",
+                    "is_optional": false,
+                    "type": "int64"
+                }
+            },
+            "type": "TonWalletTransactionType"
+        },
+        "tonWalletTransactionTypeStakingWithdrawal": {
+            "description": "Staked TON Grams were withdrawn to the wallet",
+            "args": {
+                "amount": {
+                    "description": "The received amount including staking rewards, in the smallest units of TON Grams",
+                    "is_optional": false,
+                    "type": "int64"
+                }
+            },
+            "type": "TonWalletTransactionType"
+        },
+        "tonWalletTransactionTypeStakingWithdrawalRequest": {
+            "description": "A withdrawal of staked TON Grams was requested. The TON Grams will be received in a separate transaction after the end of the current staking round",
+            "args": {},
+            "type": "TonWalletTransactionType"
+        },
         "tonWalletTransactionTypeKeyChange": {
             "description": "Change of the wallet key",
             "args": {},
@@ -11904,8 +12031,8 @@
                     "type": "string"
                 },
                 "icon": {
-                    "description": "App icon in PNG or ICO format",
-                    "is_optional": false,
+                    "description": "App icon in PNG or ICO format; may be null if the dApp has no icon",
+                    "is_optional": true,
                     "type": "document"
                 }
             },
@@ -12782,8 +12909,8 @@
             "description": "Contains full information about a community",
             "args": {
                 "photo": {
-                    "description": "Photo of the community",
-                    "is_optional": false,
+                    "description": "Photo of the community; may be null",
+                    "is_optional": true,
                     "type": "chatPhoto"
                 },
                 "chats": {
@@ -12887,6 +13014,70 @@
                 }
             },
             "type": "CommunityMemberChats"
+        },
+        "communityAdministrator": {
+            "description": "Describes an administrator of a community",
+            "args": {
+                "user_id": {
+                    "description": "Identifier of the user",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "status": {
+                    "description": "Status of the user in the community; communityMemberStatusCreator or communityMemberStatusAdministrator",
+                    "is_optional": false,
+                    "type": "CommunityMemberStatus"
+                }
+            },
+            "type": "CommunityAdministrator"
+        },
+        "communityAdministrators": {
+            "description": "Represents a list of administrators of a community",
+            "args": {
+                "administrators": {
+                    "description": "List of the administrators",
+                    "is_optional": false,
+                    "type": "vector<communityAdministrator>"
+                }
+            },
+            "type": "CommunityAdministrators"
+        },
+        "communityBannedMember": {
+            "description": "Describes a member banned in a community",
+            "args": {
+                "member_id": {
+                    "description": "Identifier of the banned member",
+                    "is_optional": false,
+                    "type": "MessageSender"
+                },
+                "banned_by_user_id": {
+                    "description": "Identifier of the user who banned the member",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "ban_date": {
+                    "description": "Point in time (Unix timestamp) when the member was banned",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "CommunityBannedMember"
+        },
+        "communityBannedMembers": {
+            "description": "Represents a list of members banned in a community",
+            "args": {
+                "total_count": {
+                    "description": "Approximate total number of banned members found",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "members": {
+                    "description": "List of the banned members",
+                    "is_optional": false,
+                    "type": "vector<communityBannedMember>"
+                }
+            },
+            "type": "CommunityBannedMembers"
         },
         "userRating": {
             "description": "Contains description of user rating",
@@ -13192,6 +13383,42 @@
             },
             "type": "User"
         },
+        "botProfileWidget": {
+            "description": "Describes a widget that must be shown instead of the bot's profile",
+            "args": {
+                "html": {
+                    "description": "HTML code of the widget",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "public_data": {
+                    "description": "Public data of the widget",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "chat_data": {
+                    "description": "Data of the widget that is specific to the current user",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "is_bot_started": {
+                    "description": "True, if the current user has started the bot. If false, then the widget must be initialized without information about the current user and their TON wallet, and can_send_queries is always false",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "can_send_queries": {
+                    "description": "True, if the widget can send queries to the bot",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "can_send_background_queries": {
+                    "description": "True, if the widget can send queries to the bot in the background",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "BotProfileWidget"
+        },
         "botInfo": {
             "description": "Contains information about a bot",
             "args": {
@@ -13289,6 +13516,11 @@
                     "description": "True, if the bot has media previews",
                     "is_optional": false,
                     "type": "Bool"
+                },
+                "profile_widget": {
+                    "description": "Widget that must be shown instead of the bot's profile; may be null if none",
+                    "is_optional": true,
+                    "type": "botProfileWidget"
                 },
                 "edit_commands_link": {
                     "description": "The internal link that can be used to edit bot commands; may be null",
@@ -14311,6 +14543,11 @@
                 },
                 "show_message_sender": {
                     "description": "True, if messages sent to the channel have information about the sender user. This field is only applicable to channels",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "is_hidden_from_chat_lists": {
+                    "description": "True, if the channel isn't shown in chat lists because the current user joined it only for the newsfeed. This field is only applicable to channels",
                     "is_optional": false,
                     "type": "Bool"
                 },
@@ -16001,6 +16238,190 @@
             },
             "type": "ChatMessageCounts"
         },
+        "newsfeedPosition": {
+            "description": "Describes a position in the newsfeed",
+            "args": {
+                "date": {
+                    "description": "Point in time (Unix timestamp) when the message was sent",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "chat_id": {
+                    "description": "Identifier of the channel chat that sent the message",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "message_id": {
+                    "description": "Identifier of the message",
+                    "is_optional": false,
+                    "type": "int53"
+                }
+            },
+            "type": "NewsfeedPosition"
+        },
+        "newsfeedItemMessage": {
+            "description": "A message",
+            "args": {
+                "message": {
+                    "description": "The message",
+                    "is_optional": false,
+                    "type": "message"
+                },
+                "recommendation_rank": {
+                    "description": "1-based rank of the message in the list of recommended messages",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "NewsfeedItem"
+        },
+        "newsfeedItemMessageAlbum": {
+            "description": "An album of messages",
+            "args": {
+                "messages": {
+                    "description": "The messages in the album in the order of increasing message identifiers",
+                    "is_optional": false,
+                    "type": "vector<message>"
+                },
+                "first_recommendation_rank": {
+                    "description": "1-based rank of the first message of the album in the list of recommended messages; the other messages of the album have consecutive ranks",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "NewsfeedItem"
+        },
+        "newsfeedItemInterestCategories": {
+            "description": "A block for choosing interest categories of the user. Use getNewsfeedInterestCategories to get the list of available interest categories",
+            "args": {},
+            "type": "NewsfeedItem"
+        },
+        "newsfeedRecommendations": {
+            "description": "Contains a list of recommended messages from the newsfeed",
+            "args": {
+                "recommendation_id": {
+                    "description": "Unique identifier of the list of recommendations",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "items": {
+                    "description": "The list of recommended items",
+                    "is_optional": false,
+                    "type": "vector<NewsfeedItem>"
+                }
+            },
+            "type": "NewsfeedRecommendations"
+        },
+        "newsfeedRecommendation": {
+            "description": "Describes a message recommendation from the newsfeed",
+            "args": {
+                "recommendation_id": {
+                    "description": "Identifier of the list of recommendations",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "rank": {
+                    "description": "Rank of the recommended message in the list of recommendations",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "NewsfeedRecommendation"
+        },
+        "newsfeedInterestCategory": {
+            "description": "Describes an interest category used to recommend messages for the newsfeed",
+            "args": {
+                "id": {
+                    "description": "Unique identifier of the category",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "title": {
+                    "description": "Title of the category",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "emoji": {
+                    "description": "Emoji corresponding to the category; may be empty",
+                    "is_optional": true,
+                    "type": "string"
+                },
+                "custom_emoji_id": {
+                    "description": "Identifier of the custom emoji corresponding to the category; 0 if none",
+                    "is_optional": false,
+                    "type": "int64"
+                }
+            },
+            "type": "NewsfeedInterestCategory"
+        },
+        "newsfeedInterestCategories": {
+            "description": "Contains a list of interest categories",
+            "args": {
+                "categories": {
+                    "description": "List of available interest categories",
+                    "is_optional": false,
+                    "type": "vector<newsfeedInterestCategory>"
+                },
+                "selected_category_ids": {
+                    "description": "Identifiers of the interest categories chosen by the current user",
+                    "is_optional": false,
+                    "type": "vector<int32>"
+                }
+            },
+            "type": "NewsfeedInterestCategories"
+        },
+        "newsfeedActionShareMessage": {
+            "description": "The message was shared outside of the app",
+            "args": {},
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionCopyMessageLink": {
+            "description": "A link to the message was copied",
+            "args": {},
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionOpenLink": {
+            "description": "A link from the message was opened",
+            "args": {
+                "is_in_app": {
+                    "description": "Pass true if the link was opened in the in-app browser; pass false if the link was opened in an external browser",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionOpenMedia": {
+            "description": "A media file from the message was opened",
+            "args": {
+                "file_type": {
+                    "description": "Type of the opened file; must be one of fileTypeAnimation, fileTypeAudio, fileTypeDocument, fileTypePhoto, fileTypeVideo, fileTypeVideoNote, or fileTypeVoiceNote",
+                    "is_optional": false,
+                    "type": "FileType"
+                }
+            },
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionHideChat": {
+            "description": "The chat was hidden in the newsfeed",
+            "args": {},
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionOpenChat": {
+            "description": "The chat was opened from the newsfeed",
+            "args": {},
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionOpenMessage": {
+            "description": "The message was opened in the chat",
+            "args": {},
+            "type": "NewsfeedAction"
+        },
+        "newsfeedActionOpenInstantView": {
+            "description": "An Instant View of a link from the message was opened",
+            "args": {},
+            "type": "NewsfeedAction"
+        },
         "businessMessage": {
             "description": "Describes a message from a business account as received by a bot",
             "args": {
@@ -16078,6 +16499,16 @@
             "args": {},
             "type": "MessageSource"
         },
+        "messageSourceNewsfeed": {
+            "description": "The message is from the newsfeed, including recommended messages",
+            "args": {},
+            "type": "MessageSource"
+        },
+        "messageSourceStory": {
+            "description": "The message is from a story; for example, the message was reposted to a story",
+            "args": {},
+            "type": "MessageSource"
+        },
         "messageSourceOther": {
             "description": "The message is from some other source",
             "args": {},
@@ -16108,7 +16539,7 @@
             "description": "Describes a sponsored message",
             "args": {
                 "message_id": {
-                    "description": "Message identifier; unique for the chat to which the sponsored message belongs among both ordinary and sponsored messages",
+                    "description": "Message identifier; unique for the chat to which the sponsored message belongs among both ordinary and sponsored messages, or unique among all sponsored messages from the newsfeed",
                     "is_optional": false,
                     "type": "int53"
                 },
@@ -16118,7 +16549,7 @@
                     "type": "Bool"
                 },
                 "can_be_reported": {
-                    "description": "True, if the message can be reported to Telegram moderators through reportChatSponsoredMessage",
+                    "description": "True, if the message can be reported to Telegram moderators through reportChatSponsoredMessage or reportNewsfeedSponsoredMessage",
                     "is_optional": false,
                     "type": "Bool"
                 },
@@ -16175,6 +16606,27 @@
                 }
             },
             "type": "SponsoredMessages"
+        },
+        "newsfeedSponsoredMessages": {
+            "description": "Contains a list of sponsored messages to be shown in the newsfeed",
+            "args": {
+                "messages": {
+                    "description": "List of sponsored messages",
+                    "is_optional": false,
+                    "type": "vector<sponsoredMessage>"
+                },
+                "messages_before_first": {
+                    "description": "The minimum number of messages from the newsfeed to be shown before the first sponsored message",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "messages_between": {
+                    "description": "The minimum number of messages from the newsfeed to be shown between sponsored messages. Sponsored messages must be shown at least two screens apart",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "NewsfeedSponsoredMessages"
         },
         "sponsoredChat": {
             "description": "Describes a sponsored chat",
@@ -17100,6 +17552,11 @@
                 },
                 "is_marked_as_unread": {
                     "description": "True, if the chat is marked as unread",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "is_marked_as_spam": {
+                    "description": "True, if the chat was automatically marked as spam. The mark can be removed using markChatAsNotSpam",
                     "is_optional": false,
                     "type": "Bool"
                 },
@@ -20008,8 +20465,8 @@
             "description": "The link is a link to an app in the App Store or on Google Play",
             "args": {
                 "photo": {
-                    "description": "Photo for the app",
-                    "is_optional": false,
+                    "description": "Photo for the app; may be null",
+                    "is_optional": true,
                     "type": "photo"
                 }
             },
@@ -22556,7 +23013,7 @@
             "type": "MessageContent"
         },
         "messageAnimation": {
-            "description": "An animation message (GIF-style).",
+            "description": "An animation message (GIF-style)",
             "args": {
                 "animation": {
                     "description": "The animation description",
@@ -26112,7 +26569,7 @@
             "type": "InputMessageContent"
         },
         "inputMessageAnimation": {
-            "description": "An animation message (GIF-style).",
+            "description": "An animation message (GIF-style)",
             "args": {
                 "animation": {
                     "description": "The animation to be sent",
@@ -29201,6 +29658,22 @@
                 }
             },
             "type": "CallServer"
+        },
+        "callPacketRecoveryModel": {
+            "description": "Describes a model for recovery of lost packets in calls",
+            "args": {
+                "version": {
+                    "description": "Version of the model",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "model": {
+                    "description": "File with the model",
+                    "is_optional": false,
+                    "type": "document"
+                }
+            },
+            "type": "CallPacketRecoveryModel"
         },
         "callId": {
             "description": "Contains the call identifier",
@@ -34508,7 +34981,7 @@
             "type": "PushMessageContent"
         },
         "pushMessageContentAnimation": {
-            "description": "An animation message (GIF-style).",
+            "description": "An animation message (GIF-style)",
             "args": {
                 "animation": {
                     "description": "Message content; may be null",
@@ -39807,8 +40280,8 @@
                     "type": "int53"
                 },
                 "fact_check": {
-                    "description": "The new fact-check",
-                    "is_optional": false,
+                    "description": "The new fact-check; may be null if none",
+                    "is_optional": true,
                     "type": "factCheck"
                 }
             },
@@ -39828,8 +40301,8 @@
                     "type": "int53"
                 },
                 "suggested_post_info": {
-                    "description": "The new information about the suggested post",
-                    "is_optional": false,
+                    "description": "The new information about the suggested post; may be null if the message is no longer a suggested post",
+                    "is_optional": true,
                     "type": "suggestedPostInfo"
                 }
             },
@@ -40409,6 +40882,22 @@
             },
             "type": "Update"
         },
+        "updateChatIsMarkedAsSpam": {
+            "description": "A chat was automatically marked as spam or the mark was removed",
+            "args": {
+                "chat_id": {
+                    "description": "Chat identifier",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "is_marked_as_spam": {
+                    "description": "New value of is_marked_as_spam",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "Update"
+        },
         "updateChatViewAsTopics": {
             "description": "A chat's default appearance has changed",
             "args": {
@@ -40490,6 +40979,22 @@
                     "description": "True, if folder tags are enabled",
                     "is_optional": false,
                     "type": "Bool"
+                }
+            },
+            "type": "Update"
+        },
+        "updateNewsfeedReadPosition": {
+            "description": "The position of the last read message in the newsfeed has changed",
+            "args": {
+                "chat_folder_id": {
+                    "description": "Identifier of the chat folder to which the newsfeed belongs; 0 for the newsfeed of all joined channels",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "read_position": {
+                    "description": "The new position of the last read message",
+                    "is_optional": false,
+                    "type": "newsfeedPosition"
                 }
             },
             "type": "Update"
@@ -42787,6 +43292,37 @@
             },
             "type": "Update"
         },
+        "updateNewBotProfileWidgetQuery": {
+            "description": "A new incoming query from the profile widget of the bot; for bots only",
+            "args": {
+                "id": {
+                    "description": "Unique query identifier",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "sender_user_id": {
+                    "description": "Identifier of the user who sent the query",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "query_type": {
+                    "description": "Type of the query",
+                    "is_optional": false,
+                    "type": "WidgetQueryType"
+                },
+                "data": {
+                    "description": "Data of the query",
+                    "is_optional": false,
+                    "type": "bytes"
+                },
+                "wallet_card": {
+                    "description": "TON wallet card of the user who sent the query; may be null if none",
+                    "is_optional": true,
+                    "type": "tonWalletCard"
+                }
+            },
+            "type": "Update"
+        },
         "updateNewShippingQuery": {
             "description": "A new incoming shipping query; for bots only. Only for invoices with a flexible price",
             "args": {
@@ -44983,6 +45519,27 @@
             },
             "type": "Ok"
         },
+        "setCommunityMemberAdministratorRights": {
+            "description": "Changes administrator rights of a user in a community; requires can_promote_members administrator right in the community",
+            "args": {
+                "community_id": {
+                    "description": "Identifier of the community",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "user_id": {
+                    "description": "Identifier of the user",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "rights": {
+                    "description": "New administrator rights of the user; pass null or rights with all fields set to false to demote the user",
+                    "is_optional": true,
+                    "type": "communityAdministratorRights"
+                }
+            },
+            "type": "Ok"
+        },
         "getCommunityMemberChats": {
             "description": "Returns chats in a community that were joined by a member of the community; requires can_ban_members administrator right in the community. Can be used to show chats that will be affected by the member ban",
             "args": {
@@ -44998,6 +45555,43 @@
                 }
             },
             "type": "CommunityMemberChats"
+        },
+        "getCommunityAdministrators": {
+            "description": "Returns the list of administrators of a community; requires administrator privileges in the community",
+            "args": {
+                "community_id": {
+                    "description": "Identifier of the community",
+                    "is_optional": false,
+                    "type": "int53"
+                }
+            },
+            "type": "CommunityAdministrators"
+        },
+        "getCommunityBannedMembers": {
+            "description": "Returns members banned in a community; requires can_ban_members administrator right in the community",
+            "args": {
+                "community_id": {
+                    "description": "Identifier of the community",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "query": {
+                    "description": "Query to search for",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "offset": {
+                    "description": "Number of members to skip",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "limit": {
+                    "description": "The maximum number of members to be returned; up to 200",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "CommunityBannedMembers"
         },
         "deleteCommunity": {
             "description": "Deletes a community; requires owner privileges",
@@ -45061,6 +45655,158 @@
                 }
             },
             "type": "Messages"
+        },
+        "getNewsfeed": {
+            "description": "Returns messages from the newsfeed in reverse chronological order. The newsfeed contains messages from all channels joined by the current user, including the channels hidden from chat lists, or only from the channels in a chat folder. Can be used only if getOption(\"is_newsfeed_available\"). If getOption(\"need_premium_for_newsfeed\"), then the method can be used only by Telegram Premium users",
+            "args": {
+                "chat_folder_id": {
+                    "description": "Identifier of the chat folder from whose channels messages must be returned; pass 0 to get messages from all joined channels",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "from_position": {
+                    "description": "Position of the message starting from which messages must be returned; pass null to get results from the newest message. Ignored if from_read_position is true",
+                    "is_optional": true,
+                    "type": "newsfeedPosition"
+                },
+                "from_read_position": {
+                    "description": "Pass true to get results starting from the position of the last read message",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "offset": {
+                    "description": "Specify 0 to get results from exactly the specified position or a negative number from -99 to -1 to get additionally -offset newer messages",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "limit": {
+                    "description": "The maximum number of messages to be returned; must be positive and can't be greater than 100. If the offset is negative, then the limit must be greater than or equal to -offset. For optimal performance, the number of returned messages is chosen by the server and can be smaller than the specified limit",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "Messages"
+        },
+        "readNewsfeed": {
+            "description": "Marks messages in the newsfeed as read up to the specified position",
+            "args": {
+                "chat_folder_id": {
+                    "description": "Identifier of the chat folder whose newsfeed is read; pass 0 to read the newsfeed of all joined channels",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "position": {
+                    "description": "Position of the last read message in the newsfeed",
+                    "is_optional": false,
+                    "type": "newsfeedPosition"
+                }
+            },
+            "type": "Ok"
+        },
+        "getRecommendedNewsfeed": {
+            "description": "Returns recommended messages from channels for the newsfeed. Can be used only if getOption(\"is_newsfeed_available\"). If getOption(\"need_premium_for_newsfeed\"), then the method can be used only by Telegram Premium users",
+            "args": {
+                "limit": {
+                    "description": "The maximum number of messages to be returned; 1-200",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "refresh": {
+                    "description": "Pass true if the user explicitly requested to refresh the recommendations",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "NewsfeedRecommendations"
+        },
+        "searchRecommendedNewsfeed": {
+            "description": "Returns recommended messages from channels for the newsfeed that are relevant to a query. Can be used only if getOption(\"is_newsfeed_available\"). If getOption(\"need_premium_for_newsfeed\"), then the method can be used only by Telegram Premium users",
+            "args": {
+                "query": {
+                    "description": "Query to search for; must be non-empty",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "limit": {
+                    "description": "The maximum number of messages to be returned; 1-200",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "NewsfeedRecommendations"
+        },
+        "getNewsfeedInterestCategories": {
+            "description": "Returns the list of interest categories, which are used to recommend messages for the newsfeed, and the categories chosen by the current user",
+            "args": {},
+            "type": "NewsfeedInterestCategories"
+        },
+        "setNewsfeedInterestCategories": {
+            "description": "Changes the list of interest categories chosen by the current user, which are used to recommend messages for the newsfeed",
+            "args": {
+                "category_ids": {
+                    "description": "Identifiers of the chosen interest categories; replaces the previously chosen categories",
+                    "is_optional": false,
+                    "type": "vector<int32>"
+                }
+            },
+            "type": "Ok"
+        },
+        "setNewsfeedMessageInterest": {
+            "description": "Informs the server whether a recommended message from the newsfeed is interesting to the current user. The information is used to improve recommendations",
+            "args": {
+                "chat_id": {
+                    "description": "Identifier of the channel chat that sent the message",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "message_id": {
+                    "description": "Identifier of the message",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "is_interesting": {
+                    "description": "Pass true if the message is interesting to the user; pass false if the message isn't interesting to the user",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "Ok"
+        },
+        "sendNewsfeedEvent": {
+            "description": "Informs TDLib about an action with a message or a chat from the newsfeed that can't be observed by the server",
+            "args": {
+                "chat_id": {
+                    "description": "Identifier of the channel chat",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "message_id": {
+                    "description": "Identifier of the message; pass 0 for newsfeedActionHideChat and newsfeedActionOpenChat if the action isn't related to a message",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "action": {
+                    "description": "The action",
+                    "is_optional": false,
+                    "type": "NewsfeedAction"
+                },
+                "duration_ms": {
+                    "description": "Duration of the action, in milliseconds; for example, the time before returning to the app after a link was opened or the duration of media viewing; 0 if unknown",
+                    "is_optional": false,
+                    "type": "int32"
+                },
+                "source": {
+                    "description": "Source of the action; pass null if unknown",
+                    "is_optional": true,
+                    "type": "MessageSource"
+                },
+                "recommendation": {
+                    "description": "The newsfeed recommendation that led to the action; pass null if the action isn't related to a recommendation",
+                    "is_optional": true,
+                    "type": "newsfeedRecommendation"
+                }
+            },
+            "type": "Ok"
         },
         "getMessageThreadHistory": {
             "description": "Returns messages in a message thread of a message. Can be used only if messageProperties.can_get_message_thread == true. The message thread of a channel message is in the channel's linked supergroup. The messages are returned in reverse chronological order (i.e., in order of decreasing message.id). For optimal performance, the number of returned messages is chosen by TDLib",
@@ -45840,6 +46586,65 @@
             },
             "type": "ReportSponsoredResult"
         },
+        "getNewsfeedSponsoredMessages": {
+            "description": "Returns sponsored messages to be shown in the newsfeed. If all received sponsored messages were shown, then the method must be called again to receive more sponsored messages. If no sponsored messages were received, then the method must not be called again until the newsfeed is reopened. If no sponsored message was shown before the end of the newsfeed, then the first one must be shown after the last message",
+            "args": {
+                "for_recommendations": {
+                    "description": "Pass true to get sponsored messages for the newsfeed returned by getRecommendedNewsfeed; pass false to get them for the newsfeed returned by getNewsfeed",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "NewsfeedSponsoredMessages"
+        },
+        "viewNewsfeedSponsoredMessage": {
+            "description": "Informs TDLib that the user viewed a sponsored message from the newsfeed",
+            "args": {
+                "message_id": {
+                    "description": "Identifier of the sponsored message",
+                    "is_optional": false,
+                    "type": "int53"
+                }
+            },
+            "type": "Ok"
+        },
+        "clickNewsfeedSponsoredMessage": {
+            "description": "Informs TDLib that the user opened the sponsored chat from a sponsored message in the newsfeed via the button, the name, the chat photo, a mention in the sponsored message text, or the media in the sponsored message",
+            "args": {
+                "message_id": {
+                    "description": "Identifier of the sponsored message",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "is_media_click": {
+                    "description": "Pass true if the media was clicked in the sponsored message",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
+                "from_fullscreen": {
+                    "description": "Pass true if the user expanded the video from the sponsored message fullscreen before the click",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "Ok"
+        },
+        "reportNewsfeedSponsoredMessage": {
+            "description": "Reports a sponsored message from the newsfeed to Telegram moderators",
+            "args": {
+                "message_id": {
+                    "description": "Identifier of the sponsored message",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "option_id": {
+                    "description": "Option identifier chosen by the user; leave empty for the initial request",
+                    "is_optional": false,
+                    "type": "bytes"
+                }
+            },
+            "type": "ReportSponsoredResult"
+        },
         "removeNotification": {
             "description": "Removes an active notification from the notification list. Needs to be called only if the notification is removed by the current user",
             "args": {
@@ -46342,7 +47147,7 @@
             "type": "Ok"
         },
         "recognizeSpeechInFile": {
-            "description": "Recognizes speech in an audio file and returns the recognized text; can be used only if getOption(\"can_recognize_speech\") or speech recognition trial is available; must not be used in secret chats. The file must be in OGG format with the Opus codec and must have a size of up to 1 MB",
+            "description": "Recognizes speech in an audio file and returns the recognized text; for Telegram Premium users only, unless a speech recognition trial is available; must not be used in secret chats. The file must be in OGG format with the Opus codec and must have a size of up to 1 MB",
             "args": {
                 "audio_file": {
                     "description": "The audio file",
@@ -46369,7 +47174,7 @@
             "type": "SpeechRecognitionLanguages"
         },
         "getSpeechRecognitionModels": {
-            "description": "Returns the newest models for on-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection. If the request fails or no models are returned, then built-in models or recognizeSpeech must be used instead. The method is supposed to be called after an application update, before the first on-device speech recognition, and from application settings",
+            "description": "Returns the newest models for on-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection. If the request fails or no models are returned, then built-in models or recognizeSpeech must be used instead. The method is supposed to be called after an application update, before the first on-device speech recognition, and from application settings. On-device speech recognition can be used only if getOption(\"can_recognize_speech\") is true",
             "args": {
                 "version": {
                     "description": "Version of the speech recognition library built into the application; must be positive",
@@ -47144,6 +47949,38 @@
                     "description": "Time during which the public data can be cached, in seconds; 5-3600. Pass 0 to keep the current value, which is 30 by default",
                     "is_optional": false,
                     "type": "int32"
+                }
+            },
+            "type": "Ok"
+        },
+        "editBotProfileWidgetData": {
+            "description": "Edits public data of the profile widget of the bot; for bots only",
+            "args": {
+                "public_data": {
+                    "description": "New public data of the widget",
+                    "is_optional": false,
+                    "type": "string"
+                },
+                "cache_time": {
+                    "description": "Time during which the public data can be cached, in seconds; 5-3600. Pass 0 to keep the current value, which is 30 by default",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "Ok"
+        },
+        "editBotProfileWidgetChatData": {
+            "description": "Edits data of the profile widget of the bot that is specific to a user; for bots only",
+            "args": {
+                "user_id": {
+                    "description": "Identifier of the user",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "chat_data": {
+                    "description": "New data of the widget that is specific to the user",
+                    "is_optional": false,
+                    "type": "string"
                 }
             },
             "type": "Ok"
@@ -49850,6 +50687,38 @@
             },
             "type": "WidgetPublicData"
         },
+        "getBotProfileWidgetQueryAnswer": {
+            "description": "Sends a profile widget query to a bot and returns an answer. Returns an error with code 502 if the bot fails to answer the query before the query timeout expires",
+            "args": {
+                "bot_user_id": {
+                    "description": "Identifier of the bot",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "query_type": {
+                    "description": "Type of the query",
+                    "is_optional": false,
+                    "type": "WidgetQueryType"
+                },
+                "data": {
+                    "description": "Data of the query",
+                    "is_optional": false,
+                    "type": "bytes"
+                }
+            },
+            "type": "WidgetQueryAnswer"
+        },
+        "getBotProfileWidgetPublicData": {
+            "description": "Returns the current public data of the profile widget of a bot. Must be called only if the widget is visible on the screen and asked to poll its public data",
+            "args": {
+                "bot_user_id": {
+                    "description": "Identifier of the bot",
+                    "is_optional": false,
+                    "type": "int53"
+                }
+            },
+            "type": "WidgetPublicData"
+        },
         "answerShippingQuery": {
             "description": "Sets the result of a shipping query; for bots only",
             "args": {
@@ -50246,14 +51115,24 @@
                     "type": "int32"
                 },
                 "height_to_viewport_ratio_per_mille": {
-                    "description": "The ratio of the post height to the viewport height in 1/1000 fractions",
+                    "description": "The ratio of the full message height to the viewport height in 1/1000 fractions, even for message previews; 0 if the full message height is unknown",
                     "is_optional": false,
                     "type": "int32"
                 },
                 "seen_range_ratio_per_mille": {
-                    "description": "The ratio of the viewed post height to the full post height in 1/1000 fractions; 0-1000",
+                    "description": "The ratio of the viewed message height to the full message height in 1/1000 fractions; 0-1000; 0 if the full message height is unknown",
                     "is_optional": false,
                     "type": "int32"
+                },
+                "source": {
+                    "description": "Source of the message view; pass null if unknown",
+                    "is_optional": true,
+                    "type": "MessageSource"
+                },
+                "recommendation": {
+                    "description": "The newsfeed recommendation that led to the message view; pass null if the view isn't related to a recommendation",
+                    "is_optional": true,
+                    "type": "newsfeedRecommendation"
                 }
             },
             "type": "Ok"
@@ -50949,7 +51828,7 @@
             "type": "Ok"
         },
         "setChatMessageAutoDeleteTime": {
-            "description": "Changes the message auto-delete or self-destruct (for secret chats) time in a chat. Requires can_change_info administrator right in basic groups, supergroups, and channels. Message auto-delete time can't be changed in a chat with the current user (Saved Messages) and the chat 777000 (Telegram).",
+            "description": "Changes the message auto-delete or self-destruct (for secret chats) time in a chat. Requires can_change_info administrator right in basic groups, supergroups, and channels. Message auto-delete time can't be changed in a chat with the current user (Saved Messages) and the chat 777000 (Telegram)",
             "args": {
                 "chat_id": {
                     "description": "Chat identifier",
@@ -51420,6 +52299,22 @@
                 }
             },
             "type": "Ok"
+        },
+        "toggleChatIsHiddenFromChatLists": {
+            "description": "Changes whether a channel chat is hidden from chat lists, so that its messages are shown only in the newsfeed. Can be used to join a channel to show it only in the newsfeed. Can be used only if getOption(\"is_newsfeed_available\"). If getOption(\"need_premium_for_newsfeed\"), then the method can be used only by Telegram Premium users",
+            "args": {
+                "chat_id": {
+                    "description": "Chat identifier of the channel",
+                    "is_optional": false,
+                    "type": "int53"
+                },
+                "is_hidden_from_chat_lists": {
+                    "description": "Pass true to hide the channel from chat lists; pass false to show it in chat lists",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "ChatJoinResult"
         },
         "addChatMember": {
             "description": "Adds a new member to a chat; requires can_invite_users member right. Members can't be added to private or secret chats. Returns information about members who weren't added",
@@ -53668,6 +54563,17 @@
                 }
             },
             "type": "Ok"
+        },
+        "getCallPacketRecoveryModel": {
+            "description": "Returns a model for recovery of lost packets in calls",
+            "args": {
+                "version": {
+                    "description": "Version of the model supported by the application; currently, 1 can be passed",
+                    "is_optional": false,
+                    "type": "int32"
+                }
+            },
+            "type": "CallPacketRecoveryModel"
         },
         "getVideoChatAvailableParticipants": {
             "description": "Returns the list of participant identifiers on whose behalf a video chat in the chat can be joined",
@@ -57679,7 +58585,7 @@
             "type": "Ok"
         },
         "sendGiftOnChainPurchaseOffer": {
-            "description": "Sends an on-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption(\"can_use_ton_wallet\"). Returns the transaction that must be sent from the TON wallet of the current user to create the offer. The offer is created only after the transaction is executed on the TON blockchain",
+            "description": "Sends an on-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption(\"can_use_ton_wallet\") and getOption(\"can_send_on_chain_gift_purchase_offers\"). Returns the transaction that must be sent from the TON wallet of the current user to create the offer. The offer is created only after the transaction is executed on the TON blockchain",
             "args": {
                 "gift_name": {
                     "description": "Name of the upgraded gift",
@@ -58006,20 +58912,30 @@
             "type": "Ok"
         },
         "searchGiftsForResale": {
-            "description": "Returns upgraded gifts that can be bought from other owners using sendResoldGift or getGiftOnChainPurchaseTransaction",
+            "description": "Returns upgraded gifts that can be bought from other owners using sendResoldGift or getGiftOnChainPurchaseTransaction. If more than one gift identifier is specified, then the rarity of the attributes in giftsForResale.models, giftsForResale.symbols, and giftsForResale.backdrops is upgradedGiftAttributeRarityPerMille with per_mille == 0 and must not be shown",
             "args": {
-                "gift_id": {
-                    "description": "Identifier of the regular gift that was upgraded to a unique gift",
+                "gift_ids": {
+                    "description": "Identifiers of the regular gifts that were upgraded to unique gifts; 1-getOption(\"gift_resale_search_gift_count_max\") identifiers",
                     "is_optional": false,
-                    "type": "int64"
+                    "type": "vector<int64>"
+                },
+                "query": {
+                    "description": "Query to search for in names of models, symbols, and backdrops of the gifts; may be empty to return all gifts",
+                    "is_optional": true,
+                    "type": "string"
                 },
                 "order": {
                     "description": "Order in which the results will be sorted",
                     "is_optional": false,
                     "type": "GiftForResaleOrder"
                 },
+                "reverse_order": {
+                    "description": "Pass true to sort the results in the reverse order",
+                    "is_optional": false,
+                    "type": "Bool"
+                },
                 "for_crafting": {
-                    "description": "Pass true to get only gifts suitable for crafting",
+                    "description": "Pass true to get only gifts suitable for crafting; must be false if more than one gift identifier is specified, query is non-empty, or reverse_order is true",
                     "is_optional": false,
                     "type": "Bool"
                 },
@@ -58034,12 +58950,12 @@
                     "type": "Bool"
                 },
                 "for_fragment": {
-                    "description": "Pass true to get gifts sold on-chain on Fragment; may be true only if getOption(\"can_buy_on_chain_gifts\") is true. Must be false if for_crafting is true or if the gift will be bought for another user or a channel chat",
+                    "description": "Pass true to get gifts sold on-chain on Fragment; may be true only if getOption(\"can_buy_on_chain_gifts\") is true. Must be false if for_crafting is true or if the gift will be bought for another user or a channel chat. Must be false if more than one gift identifier is specified, query is non-empty, or reverse_order is true",
                     "is_optional": false,
                     "type": "Bool"
                 },
                 "attributes": {
-                    "description": "Attributes used to filter gifts. If multiple attributes of the same type are specified, then all of them are allowed. If no attributes of a specific type are specified, then all values for this attribute type are allowed",
+                    "description": "Attributes used to filter gifts. If multiple attributes of the same type are specified, then all of them are allowed. If no attributes of a specific type are specified, then all values for this attribute type are allowed. Model attributes must not be specified if more than one gift identifier is specified",
                     "is_optional": false,
                     "type": "vector<UpgradedGiftAttributeId>"
                 },
@@ -58715,6 +59631,17 @@
             },
             "type": "Ok"
         },
+        "markChatAsNotSpam": {
+            "description": "Removes the spam mark from a chat that was automatically marked as spam. The chat is moved to the main chat list and its notification settings are reset to the default",
+            "args": {
+                "chat_id": {
+                    "description": "Chat identifier",
+                    "is_optional": false,
+                    "type": "int53"
+                }
+            },
+            "type": "Ok"
+        },
         "reportChat": {
             "description": "Reports a chat to the Telegram moderators. A chat can be reported only from the chat action bar, if chat.can_be_reported, or if messageProperties.can_report_chat",
             "args": {
@@ -59054,7 +59981,7 @@
             "type": "TonWalletTransferResult"
         },
         "sendTonWalletTransaction": {
-            "description": "Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat; can be used only if getOption(\"can_use_ton_wallet\"). Use the method to send transactions described by upgradedGiftDepositInfo, giftOnChainPurchaseOfferTransaction, and GiftOnChainSaleTransaction objects",
+            "description": "Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat; can be used only if getOption(\"can_use_ton_wallet\"). Use the method to send transactions described by GiftOnChainSaleTransaction, giftOnChainPurchaseOfferTransaction, tonWalletStakingTransaction, and upgradedGiftDepositInfo objects",
             "args": {
                 "regular_transaction_data": {
                     "description": "Serialized signed data for a regular transaction",
@@ -59142,6 +60069,43 @@
                 }
             },
             "type": "TonWalletCard"
+        },
+        "getTonWalletStakingInfo": {
+            "description": "Returns information about staking of TON Grams from the TON wallet of the current user; can be used only if getOption(\"can_use_ton_wallet_staking\"). The information may be up to 2 minutes old. The method must be called again 3-5 seconds after a staking transaction is sent",
+            "args": {},
+            "type": "TonWalletStakingInfo"
+        },
+        "getTonWalletStakeTransaction": {
+            "description": "Returns a transaction for staking of TON Grams from the TON wallet of the current user; can be used only if getOption(\"can_use_ton_wallet_staking\"). The staked amount is 1000000000 less than the amount attached to the transaction; the rest will be returned to the wallet",
+            "args": {
+                "amount": {
+                    "description": "The amount to be attached to the transaction, in the smallest units of TON Grams; must be greater than 1000000000. Ignored if stake_all is true",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "stake_all": {
+                    "description": "Pass true to stake the whole balance of the wallet except the amount reserved for a future withdrawal",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "TonWalletStakingTransaction"
+        },
+        "getTonWalletUnstakeTransaction": {
+            "description": "Returns a transaction for withdrawal of staked TON Grams to the TON wallet of the current user; can be used only if getOption(\"can_use_ton_wallet_staking\"). The withdrawn TON Grams are either received immediately or added to tonWalletStakingInfo.pending_amount and received automatically after the end of the current staking round",
+            "args": {
+                "amount": {
+                    "description": "The amount to withdraw, in the smallest units of TON Grams. Ignored if withdraw_all is true",
+                    "is_optional": false,
+                    "type": "int64"
+                },
+                "withdraw_all": {
+                    "description": "Pass true to withdraw all staked TON Grams",
+                    "is_optional": false,
+                    "type": "Bool"
+                }
+            },
+            "type": "TonWalletStakingTransaction"
         },
         "getTonConnectSessions": {
             "description": "Returns active TON Connect sessions; can be used only if getOption(\"can_use_ton_wallet\")",

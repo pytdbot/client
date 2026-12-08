@@ -2937,6 +2937,38 @@ class TDLibFunctions:
             }
         )
 
+    async def setCommunityMemberAdministratorRights(
+        self,
+        *,
+        community_id: int | None = 0,
+        user_id: int | None = 0,
+        rights: pytdbot.types.CommunityAdministratorRights | None = None,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes administrator rights of a user in a community; requires can\_promote\_members administrator right in the community
+
+        Parameters:
+            community_id (:class:`int`):
+                Identifier of the community
+
+            user_id (:class:`int`):
+                Identifier of the user
+
+            rights (:class:`~pytdbot.types.CommunityAdministratorRights`):
+                New administrator rights of the user; pass null or rights with all fields set to false to demote the user
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "setCommunityMemberAdministratorRights",
+                "community_id": community_id,
+                "user_id": user_id,
+                "rights": rights,
+            }
+        )
+
     async def getCommunityMemberChats(
         self,
         *,
@@ -2963,6 +2995,60 @@ class TDLibFunctions:
                 "@type": "getCommunityMemberChats",
                 "community_id": community_id,
                 "member_id": member_id,
+            }
+        )
+
+    async def getCommunityAdministrators(
+        self, *, community_id: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.CommunityAdministrators:
+        r"""Returns the list of administrators of a community; requires administrator privileges in the community
+
+        Parameters:
+            community_id (:class:`int`):
+                Identifier of the community
+
+        Returns:
+            :class:`~pytdbot.types.CommunityAdministrators`
+        """
+
+        return await self.invoke(
+            {"@type": "getCommunityAdministrators", "community_id": community_id}
+        )
+
+    async def getCommunityBannedMembers(
+        self,
+        *,
+        community_id: int | None = 0,
+        query: str | None = "",
+        offset: int | None = 0,
+        limit: int | None = 0,
+    ) -> pytdbot.types.Error | pytdbot.types.CommunityBannedMembers:
+        r"""Returns members banned in a community; requires can\_ban\_members administrator right in the community
+
+        Parameters:
+            community_id (:class:`int`):
+                Identifier of the community
+
+            query (:class:`str`):
+                Query to search for
+
+            offset (:class:`int`):
+                Number of members to skip
+
+            limit (:class:`int`):
+                The maximum number of members to be returned; up to 200
+
+        Returns:
+            :class:`~pytdbot.types.CommunityBannedMembers`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getCommunityBannedMembers",
+                "community_id": community_id,
+                "query": query,
+                "offset": offset,
+                "limit": limit,
             }
         )
 
@@ -3054,6 +3140,247 @@ class TDLibFunctions:
                 "offset": offset,
                 "limit": limit,
                 "only_local": only_local,
+            }
+        )
+
+    async def getNewsfeed(
+        self,
+        *,
+        chat_folder_id: int | None = 0,
+        from_position: pytdbot.types.NewsfeedPosition | None = None,
+        from_read_position: bool | None = False,
+        offset: int | None = 0,
+        limit: int | None = 0,
+    ) -> pytdbot.types.Error | pytdbot.types.Messages:
+        r"""Returns messages from the newsfeed in reverse chronological order\. The newsfeed contains messages from all channels joined by the current user, including the channels hidden from chat lists, or only from the channels in a chat folder\. Can be used only if getOption\(\"is\_newsfeed\_available\"\)\. If getOption\(\"need\_premium\_for\_newsfeed\"\), then the method can be used only by Telegram Premium users
+
+        Parameters:
+            chat_folder_id (:class:`int`):
+                Identifier of the chat folder from whose channels messages must be returned; pass 0 to get messages from all joined channels
+
+            from_position (:class:`~pytdbot.types.NewsfeedPosition`):
+                Position of the message starting from which messages must be returned; pass null to get results from the newest message\. Ignored if from\_read\_position is true
+
+            from_read_position (:class:`bool`):
+                Pass true to get results starting from the position of the last read message
+
+            offset (:class:`int`):
+                Specify 0 to get results from exactly the specified position or a negative number from \-99 to \-1 to get additionally \-offset newer messages
+
+            limit (:class:`int`):
+                The maximum number of messages to be returned; must be positive and can't be greater than 100\. If the offset is negative, then the limit must be greater than or equal to \-offset\. For optimal performance, the number of returned messages is chosen by the server and can be smaller than the specified limit
+
+        Returns:
+            :class:`~pytdbot.types.Messages`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getNewsfeed",
+                "chat_folder_id": chat_folder_id,
+                "from_position": from_position,
+                "from_read_position": from_read_position,
+                "offset": offset,
+                "limit": limit,
+            }
+        )
+
+    async def readNewsfeed(
+        self,
+        *,
+        chat_folder_id: int | None = 0,
+        position: pytdbot.types.NewsfeedPosition | None = None,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Marks messages in the newsfeed as read up to the specified position
+
+        Parameters:
+            chat_folder_id (:class:`int`):
+                Identifier of the chat folder whose newsfeed is read; pass 0 to read the newsfeed of all joined channels
+
+            position (:class:`~pytdbot.types.NewsfeedPosition`):
+                Position of the last read message in the newsfeed
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "readNewsfeed",
+                "chat_folder_id": chat_folder_id,
+                "position": position,
+            }
+        )
+
+    async def getRecommendedNewsfeed(
+        self, *, limit: int | None = 0, refresh: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.NewsfeedRecommendations:
+        r"""Returns recommended messages from channels for the newsfeed\. Can be used only if getOption\(\"is\_newsfeed\_available\"\)\. If getOption\(\"need\_premium\_for\_newsfeed\"\), then the method can be used only by Telegram Premium users
+
+        Parameters:
+            limit (:class:`int`):
+                The maximum number of messages to be returned; 1\-200
+
+            refresh (:class:`bool`):
+                Pass true if the user explicitly requested to refresh the recommendations
+
+        Returns:
+            :class:`~pytdbot.types.NewsfeedRecommendations`
+        """
+
+        return await self.invoke(
+            {"@type": "getRecommendedNewsfeed", "limit": limit, "refresh": refresh}
+        )
+
+    async def searchRecommendedNewsfeed(
+        self, *, query: str | None = "", limit: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.NewsfeedRecommendations:
+        r"""Returns recommended messages from channels for the newsfeed that are relevant to a query\. Can be used only if getOption\(\"is\_newsfeed\_available\"\)\. If getOption\(\"need\_premium\_for\_newsfeed\"\), then the method can be used only by Telegram Premium users
+
+        Parameters:
+            query (:class:`str`):
+                Query to search for; must be non\-empty
+
+            limit (:class:`int`):
+                The maximum number of messages to be returned; 1\-200
+
+        Returns:
+            :class:`~pytdbot.types.NewsfeedRecommendations`
+        """
+
+        return await self.invoke(
+            {"@type": "searchRecommendedNewsfeed", "query": query, "limit": limit}
+        )
+
+    async def getNewsfeedInterestCategories(
+        self,
+    ) -> pytdbot.types.Error | pytdbot.types.NewsfeedInterestCategories:
+        r"""Returns the list of interest categories, which are used to recommend messages for the newsfeed, and the categories chosen by the current user
+
+        Returns:
+            :class:`~pytdbot.types.NewsfeedInterestCategories`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getNewsfeedInterestCategories",
+            }
+        )
+
+    async def setNewsfeedInterestCategories(
+        self, *, category_ids: list[int] | None = None
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes the list of interest categories chosen by the current user, which are used to recommend messages for the newsfeed
+
+        Parameters:
+            category_ids (list[:class:`int`]):
+                Identifiers of the chosen interest categories; replaces the previously chosen categories
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {"@type": "setNewsfeedInterestCategories", "category_ids": category_ids}
+        )
+
+    async def setNewsfeedMessageInterest(
+        self,
+        *,
+        chat_id: int | None = 0,
+        message_id: int | None = 0,
+        is_interesting: bool | None = False,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Informs the server whether a recommended message from the newsfeed is interesting to the current user\. The information is used to improve recommendations
+
+        Parameters:
+            chat_id (:class:`int`):
+                Identifier of the channel chat that sent the message
+
+            message_id (:class:`int`):
+                Identifier of the message
+
+            is_interesting (:class:`bool`):
+                Pass true if the message is interesting to the user; pass false if the message isn't interesting to the user
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "setNewsfeedMessageInterest",
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "is_interesting": is_interesting,
+            }
+        )
+
+    async def sendNewsfeedEvent(
+        self,
+        *,
+        chat_id: int | None = 0,
+        message_id: int | None = 0,
+        action: pytdbot.types.NewsfeedActionShareMessage
+        | pytdbot.types.NewsfeedActionCopyMessageLink
+        | pytdbot.types.NewsfeedActionOpenLink
+        | pytdbot.types.NewsfeedActionOpenMedia
+        | pytdbot.types.NewsfeedActionHideChat
+        | pytdbot.types.NewsfeedActionOpenChat
+        | pytdbot.types.NewsfeedActionOpenMessage
+        | pytdbot.types.NewsfeedActionOpenInstantView
+        | None = None,
+        duration_ms: int | None = 0,
+        source: pytdbot.types.MessageSourceChatHistory
+        | pytdbot.types.MessageSourceMessageThreadHistory
+        | pytdbot.types.MessageSourceForumTopicHistory
+        | pytdbot.types.MessageSourceDirectMessagesChatTopicHistory
+        | pytdbot.types.MessageSourceHistoryPreview
+        | pytdbot.types.MessageSourceChatList
+        | pytdbot.types.MessageSourceSearch
+        | pytdbot.types.MessageSourceChatEventLog
+        | pytdbot.types.MessageSourceNotification
+        | pytdbot.types.MessageSourceScreenshot
+        | pytdbot.types.MessageSourceNewsfeed
+        | pytdbot.types.MessageSourceStory
+        | pytdbot.types.MessageSourceOther
+        | None = None,
+        recommendation: pytdbot.types.NewsfeedRecommendation | None = None,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Informs TDLib about an action with a message or a chat from the newsfeed that can't be observed by the server
+
+        Parameters:
+            chat_id (:class:`int`):
+                Identifier of the channel chat
+
+            message_id (:class:`int`):
+                Identifier of the message; pass 0 for newsfeedActionHideChat and newsfeedActionOpenChat if the action isn't related to a message
+
+            action (:class:`~pytdbot.types.NewsfeedAction`):
+                The action
+
+            duration_ms (:class:`int`):
+                Duration of the action, in milliseconds; for example, the time before returning to the app after a link was opened or the duration of media viewing; 0 if unknown
+
+            source (:class:`~pytdbot.types.MessageSource`):
+                Source of the action; pass null if unknown
+
+            recommendation (:class:`~pytdbot.types.NewsfeedRecommendation`):
+                The newsfeed recommendation that led to the action; pass null if the action isn't related to a recommendation
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "sendNewsfeedEvent",
+                "chat_id": chat_id,
+                "message_id": message_id,
+                "action": action,
+                "duration_ms": duration_ms,
+                "source": source,
+                "recommendation": recommendation,
             }
         )
 
@@ -4323,6 +4650,99 @@ class TDLibFunctions:
             }
         )
 
+    async def getNewsfeedSponsoredMessages(
+        self, *, for_recommendations: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.NewsfeedSponsoredMessages:
+        r"""Returns sponsored messages to be shown in the newsfeed\. If all received sponsored messages were shown, then the method must be called again to receive more sponsored messages\. If no sponsored messages were received, then the method must not be called again until the newsfeed is reopened\. If no sponsored message was shown before the end of the newsfeed, then the first one must be shown after the last message
+
+        Parameters:
+            for_recommendations (:class:`bool`):
+                Pass true to get sponsored messages for the newsfeed returned by getRecommendedNewsfeed; pass false to get them for the newsfeed returned by getNewsfeed
+
+        Returns:
+            :class:`~pytdbot.types.NewsfeedSponsoredMessages`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getNewsfeedSponsoredMessages",
+                "for_recommendations": for_recommendations,
+            }
+        )
+
+    async def viewNewsfeedSponsoredMessage(
+        self, *, message_id: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Informs TDLib that the user viewed a sponsored message from the newsfeed
+
+        Parameters:
+            message_id (:class:`int`):
+                Identifier of the sponsored message
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {"@type": "viewNewsfeedSponsoredMessage", "message_id": message_id}
+        )
+
+    async def clickNewsfeedSponsoredMessage(
+        self,
+        *,
+        message_id: int | None = 0,
+        is_media_click: bool | None = False,
+        from_fullscreen: bool | None = False,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Informs TDLib that the user opened the sponsored chat from a sponsored message in the newsfeed via the button, the name, the chat photo, a mention in the sponsored message text, or the media in the sponsored message
+
+        Parameters:
+            message_id (:class:`int`):
+                Identifier of the sponsored message
+
+            is_media_click (:class:`bool`):
+                Pass true if the media was clicked in the sponsored message
+
+            from_fullscreen (:class:`bool`):
+                Pass true if the user expanded the video from the sponsored message fullscreen before the click
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "clickNewsfeedSponsoredMessage",
+                "message_id": message_id,
+                "is_media_click": is_media_click,
+                "from_fullscreen": from_fullscreen,
+            }
+        )
+
+    async def reportNewsfeedSponsoredMessage(
+        self, *, message_id: int | None = 0, option_id: bytes | None = b""
+    ) -> pytdbot.types.Error | pytdbot.types.ReportSponsoredResult:
+        r"""Reports a sponsored message from the newsfeed to Telegram moderators
+
+        Parameters:
+            message_id (:class:`int`):
+                Identifier of the sponsored message
+
+            option_id (:class:`bytes`):
+                Option identifier chosen by the user; leave empty for the initial request
+
+        Returns:
+            :class:`~pytdbot.types.ReportSponsoredResult`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "reportNewsfeedSponsoredMessage",
+                "message_id": message_id,
+                "option_id": option_id,
+            }
+        )
+
     async def removeNotification(
         self, *, notification_group_id: int | None = 0, notification_id: int | None = 0
     ) -> pytdbot.types.Error | pytdbot.types.Ok:
@@ -5046,7 +5466,7 @@ class TDLibFunctions:
         | None = None,
         recognition_id: int | None = 0,
     ) -> pytdbot.types.Error | pytdbot.types.Text:
-        r"""Recognizes speech in an audio file and returns the recognized text; can be used only if getOption\(\"can\_recognize\_speech\"\) or speech recognition trial is available; must not be used in secret chats\. The file must be in OGG format with the Opus codec and must have a size of up to 1 MB
+        r"""Recognizes speech in an audio file and returns the recognized text; for Telegram Premium users only, unless a speech recognition trial is available; must not be used in secret chats\. The file must be in OGG format with the Opus codec and must have a size of up to 1 MB
 
         Parameters:
             audio_file (:class:`~pytdbot.types.InputFile`):
@@ -5087,7 +5507,7 @@ class TDLibFunctions:
     async def getSpeechRecognitionModels(
         self, *, version: int | None = 0
     ) -> pytdbot.types.Error | pytdbot.types.SpeechRecognitionModels:
-        r"""Returns the newest models for on\-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection\. If the request fails or no models are returned, then built\-in models or recognizeSpeech must be used instead\. The method is supposed to be called after an application update, before the first on\-device speech recognition, and from application settings
+        r"""Returns the newest models for on\-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection\. If the request fails or no models are returned, then built\-in models or recognizeSpeech must be used instead\. The method is supposed to be called after an application update, before the first on\-device speech recognition, and from application settings\. On\-device speech recognition can be used only if getOption\(\"can\_recognize\_speech\"\) is true
 
         Parameters:
             version (:class:`int`):
@@ -6454,6 +6874,54 @@ class TDLibFunctions:
                 "widget_id": widget_id,
                 "public_data": public_data,
                 "cache_time": cache_time,
+            }
+        )
+
+    async def editBotProfileWidgetData(
+        self, *, public_data: str | None = "", cache_time: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Edits public data of the profile widget of the bot; for bots only
+
+        Parameters:
+            public_data (:class:`str`):
+                New public data of the widget
+
+            cache_time (:class:`int`):
+                Time during which the public data can be cached, in seconds; 5\-3600\. Pass 0 to keep the current value, which is 30 by default
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "editBotProfileWidgetData",
+                "public_data": public_data,
+                "cache_time": cache_time,
+            }
+        )
+
+    async def editBotProfileWidgetChatData(
+        self, *, user_id: int | None = 0, chat_data: str | None = ""
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Edits data of the profile widget of the bot that is specific to a user; for bots only
+
+        Parameters:
+            user_id (:class:`int`):
+                Identifier of the user
+
+            chat_data (:class:`str`):
+                New data of the widget that is specific to the user
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "editBotProfileWidgetChatData",
+                "user_id": user_id,
+                "chat_data": chat_data,
             }
         )
 
@@ -10821,6 +11289,58 @@ class TDLibFunctions:
             }
         )
 
+    async def getBotProfileWidgetQueryAnswer(
+        self,
+        *,
+        bot_user_id: int | None = 0,
+        query_type: pytdbot.types.WidgetQueryTypeData
+        | pytdbot.types.WidgetQueryTypeSignData
+        | pytdbot.types.WidgetQueryTypeSentTransaction
+        | None = None,
+        data: bytes | None = b"",
+    ) -> pytdbot.types.Error | pytdbot.types.WidgetQueryAnswer:
+        r"""Sends a profile widget query to a bot and returns an answer\. Returns an error with code 502 if the bot fails to answer the query before the query timeout expires
+
+        Parameters:
+            bot_user_id (:class:`int`):
+                Identifier of the bot
+
+            query_type (:class:`~pytdbot.types.WidgetQueryType`):
+                Type of the query
+
+            data (:class:`bytes`):
+                Data of the query
+
+        Returns:
+            :class:`~pytdbot.types.WidgetQueryAnswer`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getBotProfileWidgetQueryAnswer",
+                "bot_user_id": bot_user_id,
+                "query_type": query_type,
+                "data": data,
+            }
+        )
+
+    async def getBotProfileWidgetPublicData(
+        self, *, bot_user_id: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.WidgetPublicData:
+        r"""Returns the current public data of the profile widget of a bot\. Must be called only if the widget is visible on the screen and asked to poll its public data
+
+        Parameters:
+            bot_user_id (:class:`int`):
+                Identifier of the bot
+
+        Returns:
+            :class:`~pytdbot.types.WidgetPublicData`
+        """
+
+        return await self.invoke(
+            {"@type": "getBotProfileWidgetPublicData", "bot_user_id": bot_user_id}
+        )
+
     async def answerShippingQuery(
         self,
         *,
@@ -11277,6 +11797,8 @@ class TDLibFunctions:
         | pytdbot.types.MessageSourceChatEventLog
         | pytdbot.types.MessageSourceNotification
         | pytdbot.types.MessageSourceScreenshot
+        | pytdbot.types.MessageSourceNewsfeed
+        | pytdbot.types.MessageSourceStory
         | pytdbot.types.MessageSourceOther
         | None = None,
         force_read: bool | None = False,
@@ -11391,6 +11913,21 @@ class TDLibFunctions:
         active_time_in_view_ms: int | None = 0,
         height_to_viewport_ratio_per_mille: int | None = 0,
         seen_range_ratio_per_mille: int | None = 0,
+        source: pytdbot.types.MessageSourceChatHistory
+        | pytdbot.types.MessageSourceMessageThreadHistory
+        | pytdbot.types.MessageSourceForumTopicHistory
+        | pytdbot.types.MessageSourceDirectMessagesChatTopicHistory
+        | pytdbot.types.MessageSourceHistoryPreview
+        | pytdbot.types.MessageSourceChatList
+        | pytdbot.types.MessageSourceSearch
+        | pytdbot.types.MessageSourceChatEventLog
+        | pytdbot.types.MessageSourceNotification
+        | pytdbot.types.MessageSourceScreenshot
+        | pytdbot.types.MessageSourceNewsfeed
+        | pytdbot.types.MessageSourceStory
+        | pytdbot.types.MessageSourceOther
+        | None = None,
+        recommendation: pytdbot.types.NewsfeedRecommendation | None = None,
     ) -> pytdbot.types.Error | pytdbot.types.Ok:
         r"""Informs TDLib about details of a message view by the user from a chat, a message thread, or a forum topic history\. The method must be called if the message wasn't seen for more than 300 milliseconds, the viewport was destroyed, or the total view duration exceeded 5 minutes
 
@@ -11408,10 +11945,16 @@ class TDLibFunctions:
                 The amount of time the message was seen by at least 1 pixel within 15 seconds after any action from the user, in milliseconds
 
             height_to_viewport_ratio_per_mille (:class:`int`):
-                The ratio of the post height to the viewport height in 1/1000 fractions
+                The ratio of the full message height to the viewport height in 1/1000 fractions, even for message previews; 0 if the full message height is unknown
 
             seen_range_ratio_per_mille (:class:`int`):
-                The ratio of the viewed post height to the full post height in 1/1000 fractions; 0\-1000
+                The ratio of the viewed message height to the full message height in 1/1000 fractions; 0\-1000; 0 if the full message height is unknown
+
+            source (:class:`~pytdbot.types.MessageSource`):
+                Source of the message view; pass null if unknown
+
+            recommendation (:class:`~pytdbot.types.NewsfeedRecommendation`):
+                The newsfeed recommendation that led to the message view; pass null if the view isn't related to a recommendation
 
         Returns:
             :class:`~pytdbot.types.Ok`
@@ -11426,6 +11969,8 @@ class TDLibFunctions:
                 "active_time_in_view_ms": active_time_in_view_ms,
                 "height_to_viewport_ratio_per_mille": height_to_viewport_ratio_per_mille,
                 "seen_range_ratio_per_mille": seen_range_ratio_per_mille,
+                "source": source,
+                "recommendation": recommendation,
             }
         )
 
@@ -12518,7 +13063,7 @@ class TDLibFunctions:
     async def setChatMessageAutoDeleteTime(
         self, *, chat_id: int | None = 0, message_auto_delete_time: int | None = 0
     ) -> pytdbot.types.Error | pytdbot.types.Ok:
-        r"""Changes the message auto\-delete or self\-destruct \(for secret chats\) time in a chat\. Requires can\_change\_info administrator right in basic groups, supergroups, and channels\. Message auto\-delete time can't be changed in a chat with the current user \(Saved Messages\) and the chat 777000 \(Telegram\)\.
+        r"""Changes the message auto\-delete or self\-destruct \(for secret chats\) time in a chat\. Requires can\_change\_info administrator right in basic groups, supergroups, and channels\. Message auto\-delete time can't be changed in a chat with the current user \(Saved Messages\) and the chat 777000 \(Telegram\)
 
         Parameters:
             chat_id (:class:`int`):
@@ -13238,6 +13783,30 @@ class TDLibFunctions:
         """
 
         return await self.invoke({"@type": "leaveChat", "chat_id": chat_id})
+
+    async def toggleChatIsHiddenFromChatLists(
+        self, *, chat_id: int | None = 0, is_hidden_from_chat_lists: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.ChatJoinResult:
+        r"""Changes whether a channel chat is hidden from chat lists, so that its messages are shown only in the newsfeed\. Can be used to join a channel to show it only in the newsfeed\. Can be used only if getOption\(\"is\_newsfeed\_available\"\)\. If getOption\(\"need\_premium\_for\_newsfeed\"\), then the method can be used only by Telegram Premium users
+
+        Parameters:
+            chat_id (:class:`int`):
+                Chat identifier of the channel
+
+            is_hidden_from_chat_lists (:class:`bool`):
+                Pass true to hide the channel from chat lists; pass false to show it in chat lists
+
+        Returns:
+            :class:`~pytdbot.types.ChatJoinResult`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "toggleChatIsHiddenFromChatLists",
+                "chat_id": chat_id,
+                "is_hidden_from_chat_lists": is_hidden_from_chat_lists,
+            }
+        )
 
     async def addChatMember(
         self,
@@ -16741,6 +17310,23 @@ class TDLibFunctions:
 
         return await self.invoke(
             {"@type": "sendCallLog", "call_id": call_id, "log_file": log_file}
+        )
+
+    async def getCallPacketRecoveryModel(
+        self, *, version: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.CallPacketRecoveryModel:
+        r"""Returns a model for recovery of lost packets in calls
+
+        Parameters:
+            version (:class:`int`):
+                Version of the model supported by the application; currently, 1 can be passed
+
+        Returns:
+            :class:`~pytdbot.types.CallPacketRecoveryModel`
+        """
+
+        return await self.invoke(
+            {"@type": "getCallPacketRecoveryModel", "version": version}
         )
 
     async def getVideoChatAvailableParticipants(
@@ -23129,7 +23715,7 @@ class TDLibFunctions:
         gram_amount: int | None = 0,
         duration: int | None = 0,
     ) -> pytdbot.types.Error | pytdbot.types.GiftOnChainPurchaseOfferTransaction:
-        r"""Sends an on\-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption\(\"can\_use\_ton\_wallet\"\)\. Returns the transaction that must be sent from the TON wallet of the current user to create the offer\. The offer is created only after the transaction is executed on the TON blockchain
+        r"""Sends an on\-chain offer to purchase an upgraded gift for TON Grams; can be used only if getOption\(\"can\_use\_ton\_wallet\"\) and getOption\(\"can\_send\_on\_chain\_gift\_purchase\_offers\"\)\. Returns the transaction that must be sent from the TON wallet of the current user to create the offer\. The offer is created only after the transaction is executed on the TON blockchain
 
         Parameters:
             gift_name (:class:`str`):
@@ -23605,11 +24191,13 @@ class TDLibFunctions:
     async def searchGiftsForResale(
         self,
         *,
-        gift_id: int | None = 0,
+        gift_ids: list[int] | None = None,
+        query: str | None = "",
         order: pytdbot.types.GiftForResaleOrderPrice
         | pytdbot.types.GiftForResaleOrderPriceChangeDate
         | pytdbot.types.GiftForResaleOrderNumber
         | None = None,
+        reverse_order: bool | None = False,
         for_crafting: bool | None = False,
         for_stars: bool | None = False,
         for_grams: bool | None = False,
@@ -23618,17 +24206,23 @@ class TDLibFunctions:
         offset: str | None = "",
         limit: int | None = 0,
     ) -> pytdbot.types.Error | pytdbot.types.GiftsForResale:
-        r"""Returns upgraded gifts that can be bought from other owners using sendResoldGift or getGiftOnChainPurchaseTransaction
+        r"""Returns upgraded gifts that can be bought from other owners using sendResoldGift or getGiftOnChainPurchaseTransaction\. If more than one gift identifier is specified, then the rarity of the attributes in giftsForResale\.models, giftsForResale\.symbols, and giftsForResale\.backdrops is upgradedGiftAttributeRarityPerMille with per\_mille \=\= 0 and must not be shown
 
         Parameters:
-            gift_id (:class:`int`):
-                Identifier of the regular gift that was upgraded to a unique gift
+            gift_ids (list[:class:`int`]):
+                Identifiers of the regular gifts that were upgraded to unique gifts; 1\-getOption\(\"gift\_resale\_search\_gift\_count\_max\"\) identifiers
+
+            query (:class:`str`):
+                Query to search for in names of models, symbols, and backdrops of the gifts; may be empty to return all gifts
 
             order (:class:`~pytdbot.types.GiftForResaleOrder`):
                 Order in which the results will be sorted
 
+            reverse_order (:class:`bool`):
+                Pass true to sort the results in the reverse order
+
             for_crafting (:class:`bool`):
-                Pass true to get only gifts suitable for crafting
+                Pass true to get only gifts suitable for crafting; must be false if more than one gift identifier is specified, query is non\-empty, or reverse\_order is true
 
             for_stars (:class:`bool`):
                 Pass true to get gifts that can be bought using Telegram Stars\. If none of for\_stars, for\_grams, and for\_fragment is true, then gifts that can be bought using Telegram Stars or TON Grams are returned, except gifts sold on\-chain\. The filter must be shown only if getOption\(\"show\_gift\_resale\_star\_filter\"\) is true and must be selected by default if getOption\(\"select\_gift\_resale\_star\_filter\_by\_default\"\) is true
@@ -23637,10 +24231,10 @@ class TDLibFunctions:
                 Pass true to get gifts that can be bought using TON Grams, including gifts sold on\-chain using a fixed\-price sale contract if getOption\(\"can\_buy\_on\_chain\_fixed\_price\_gifts\"\) is true\. The filter must be shown only if getOption\(\"show\_gift\_resale\_gram\_filter\"\) is true and must be selected by default if getOption\(\"select\_gift\_resale\_gram\_filter\_by\_default\"\) is true
 
             for_fragment (:class:`bool`):
-                Pass true to get gifts sold on\-chain on Fragment; may be true only if getOption\(\"can\_buy\_on\_chain\_gifts\"\) is true\. Must be false if for\_crafting is true or if the gift will be bought for another user or a channel chat
+                Pass true to get gifts sold on\-chain on Fragment; may be true only if getOption\(\"can\_buy\_on\_chain\_gifts\"\) is true\. Must be false if for\_crafting is true or if the gift will be bought for another user or a channel chat\. Must be false if more than one gift identifier is specified, query is non\-empty, or reverse\_order is true
 
             attributes (list[:class:`~pytdbot.types.UpgradedGiftAttributeId`]):
-                Attributes used to filter gifts\. If multiple attributes of the same type are specified, then all of them are allowed\. If no attributes of a specific type are specified, then all values for this attribute type are allowed
+                Attributes used to filter gifts\. If multiple attributes of the same type are specified, then all of them are allowed\. If no attributes of a specific type are specified, then all values for this attribute type are allowed\. Model attributes must not be specified if more than one gift identifier is specified
 
             offset (:class:`str`):
                 Offset of the first entry to return as received from the previous request with the same order and attributes; use an empty string to get the first chunk of results
@@ -23655,8 +24249,10 @@ class TDLibFunctions:
         return await self.invoke(
             {
                 "@type": "searchGiftsForResale",
-                "gift_id": gift_id,
+                "gift_ids": gift_ids,
+                "query": query,
                 "order": order,
+                "reverse_order": reverse_order,
                 "for_crafting": for_crafting,
                 "for_stars": for_stars,
                 "for_grams": for_grams,
@@ -24814,6 +25410,21 @@ class TDLibFunctions:
 
         return await self.invoke({"@type": "removeChatActionBar", "chat_id": chat_id})
 
+    async def markChatAsNotSpam(
+        self, *, chat_id: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Removes the spam mark from a chat that was automatically marked as spam\. The chat is moved to the main chat list and its notification settings are reset to the default
+
+        Parameters:
+            chat_id (:class:`int`):
+                Chat identifier
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke({"@type": "markChatAsNotSpam", "chat_id": chat_id})
+
     async def reportChat(
         self,
         *,
@@ -25356,7 +25967,7 @@ class TDLibFunctions:
         regular_transaction_data: bytes | None = b"",
         gasless_transaction_data: bytes | None = b"",
     ) -> pytdbot.types.Error | pytdbot.types.TonWalletTransferResult:
-        r"""Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat; can be used only if getOption\(\"can\_use\_ton\_wallet\"\)\. Use the method to send transactions described by upgradedGiftDepositInfo, giftOnChainPurchaseOfferTransaction, and GiftOnChainSaleTransaction objects
+        r"""Sends a transaction signed by the application from the TON wallet of the current user without adding a message about it to any chat; can be used only if getOption\(\"can\_use\_ton\_wallet\"\)\. Use the method to send transactions described by GiftOnChainSaleTransaction, giftOnChainPurchaseOfferTransaction, tonWalletStakingTransaction, and upgradedGiftDepositInfo objects
 
         Parameters:
             regular_transaction_data (:class:`bytes`):
@@ -25498,6 +26109,69 @@ class TDLibFunctions:
                 "@type": "setTonWalletCardStickers",
                 "stickers": stickers,
                 "background_nft_address": background_nft_address,
+            }
+        )
+
+    async def getTonWalletStakingInfo(
+        self,
+    ) -> pytdbot.types.Error | pytdbot.types.TonWalletStakingInfo:
+        r"""Returns information about staking of TON Grams from the TON wallet of the current user; can be used only if getOption\(\"can\_use\_ton\_wallet\_staking\"\)\. The information may be up to 2 minutes old\. The method must be called again 3\-5 seconds after a staking transaction is sent
+
+        Returns:
+            :class:`~pytdbot.types.TonWalletStakingInfo`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getTonWalletStakingInfo",
+            }
+        )
+
+    async def getTonWalletStakeTransaction(
+        self, *, amount: int | None = 0, stake_all: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.TonWalletStakingTransaction:
+        r"""Returns a transaction for staking of TON Grams from the TON wallet of the current user; can be used only if getOption\(\"can\_use\_ton\_wallet\_staking\"\)\. The staked amount is 1000000000 less than the amount attached to the transaction; the rest will be returned to the wallet
+
+        Parameters:
+            amount (:class:`int`):
+                The amount to be attached to the transaction, in the smallest units of TON Grams; must be greater than 1000000000\. Ignored if stake\_all is true
+
+            stake_all (:class:`bool`):
+                Pass true to stake the whole balance of the wallet except the amount reserved for a future withdrawal
+
+        Returns:
+            :class:`~pytdbot.types.TonWalletStakingTransaction`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getTonWalletStakeTransaction",
+                "amount": amount,
+                "stake_all": stake_all,
+            }
+        )
+
+    async def getTonWalletUnstakeTransaction(
+        self, *, amount: int | None = 0, withdraw_all: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.TonWalletStakingTransaction:
+        r"""Returns a transaction for withdrawal of staked TON Grams to the TON wallet of the current user; can be used only if getOption\(\"can\_use\_ton\_wallet\_staking\"\)\. The withdrawn TON Grams are either received immediately or added to tonWalletStakingInfo\.pending\_amount and received automatically after the end of the current staking round
+
+        Parameters:
+            amount (:class:`int`):
+                The amount to withdraw, in the smallest units of TON Grams\. Ignored if withdraw\_all is true
+
+            withdraw_all (:class:`bool`):
+                Pass true to withdraw all staked TON Grams
+
+        Returns:
+            :class:`~pytdbot.types.TonWalletStakingTransaction`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getTonWalletUnstakeTransaction",
+                "amount": amount,
+                "withdraw_all": withdraw_all,
             }
         )
 
