@@ -245,6 +245,7 @@ class Client(Decorators, Methods):
 
         # NATS
         self.__nc = None
+        self.__nats_requests: set[asyncio.Task] = set()
         self.__requests_subject = f"bot.{self.my_id}.requests"
         self.__updates_subject = f"bot.{self.my_id}.updates"
         self.__broadcast_subject = f"bot.{self.my_id}.broadcast"
@@ -863,7 +864,7 @@ class Client(Decorators, Methods):
         if self.authorization_state == "authorizationStateClosed":
             self.__closed_event.set()
         try:
-            if self.authorization_state not in {
+            if not self.is_nats and self.authorization_state not in {
                 "authorizationStateClosing",
                 "authorizationStateClosed",
             }:
@@ -904,6 +905,9 @@ class Client(Decorators, Methods):
         return True
 
     def _cancel_pending_requests(self) -> None:
+        for task in self.__nats_requests:
+            task.cancel()
+        self.__nats_requests.clear()
         for results in (self._results, self.__message_results):
             for future in results.values():
                 future.cancel()
@@ -981,13 +985,19 @@ class Client(Decorators, Methods):
 
     async def __send(self, request: dict) -> None:
         if self.is_nats:
-            await self.__on_update(
-                await self.__nc.request(
+            task = asyncio.current_task()
+            if task is not None:
+                self.__nats_requests.add(task)
+            try:
+                reply = await self.__nc.request(
                     self.__requests_subject,
                     json_dumps(request, encode=True),
                     timeout=None,
                 )
-            )
+                await self.__on_update(reply)
+            finally:
+                if task is not None:
+                    self.__nats_requests.discard(task)
         else:
             self.client_manager.send(self.client_id, request)
 

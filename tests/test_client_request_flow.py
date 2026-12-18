@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from queue import Empty, Queue
+from types import SimpleNamespace
 
 import pytest
 
@@ -298,6 +299,47 @@ async def test_owned_manager_can_close_its_client(tmp_path, monkeypatch):
     assert client.client_manager is None
     assert not client.is_running
     await asyncio.wait_for(client.queue.join(), 1)
+
+
+async def test_nats_uses_transport_for_parse_and_cancels_requests_on_shutdown(tmp_path):
+    client = make_client(tmp_path, nats_url="nats://offline")
+    client.is_running = True
+    client._Client__closed_event = asyncio.Event()
+    client._Client__idle_event = asyncio.Event()
+    sent = []
+    waiting = asyncio.Event()
+
+    class Broker:
+        closed = False
+
+        async def request(self, subject, data, *, timeout):
+            request = utils.json_loads(data)
+            method = request["@type"]
+            sent.append(method)
+            if method == "testCallEmpty":
+                waiting.set()
+                await asyncio.Future()
+            assert method == "parseTextEntities"
+            result = {"@type": "formattedText", "text": "NATS"}
+            return SimpleNamespace(
+                data=utils.json_dumps({**result, "@extra": request["@extra"]})
+            )
+
+        async def close(self):
+            self.closed = True
+
+    broker = Broker()
+    client._Client__nc = broker
+    parsed = await asyncio.wait_for(client.parseText("<b>NATS</b>"), 1)
+    assert parsed.text == "NATS"
+    pending = asyncio.create_task(client.invoke({"@type": "testCallEmpty"}))
+    await waiting.wait()
+    assert await asyncio.wait_for(client.stop(), 1)
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    assert broker.closed
+    assert sent == ["parseTextEntities", "testCallEmpty"]
+    assert not client._results
 
 
 async def test_native_closed_update_stops_owned_client(tmp_path, monkeypatch):
