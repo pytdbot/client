@@ -226,6 +226,31 @@ async def test_send_failure_resolves_while_deletion_is_pending(tmp_path, monkeyp
         await asyncio.sleep(0)
 
 
+async def test_full_update_queue_keeps_replies_and_internal_updates(tmp_path):
+    client = make_client(tmp_path, queue_size=1)
+    client._Client__is_queue_worker = True
+    await client.process_update(
+        {"@type": "updateFile", "file": {"@type": "file", "id": 1}}
+    )
+
+    async def reply(_):
+        return types.Ok()
+
+    offline_transport(client, reply)
+    assert isinstance(await client.invoke({"@type": "testCallEmpty"}), types.Ok)
+    await client.process_update(
+        {
+            "@type": "updateOption",
+            "name": "test",
+            "value": {"@type": "optionValueBoolean", "value": True},
+        }
+    )
+    await asyncio.sleep(0)
+    assert client.options["test"] is True
+    assert client.queue.qsize() == 1
+    assert client.queue.get_nowait().file.id == 1
+
+
 class OfflineTdJson:
     version = types.TDLIB_VERSION
 
@@ -303,6 +328,28 @@ async def test_owned_manager_can_close_its_client(tmp_path, monkeypatch):
     assert client.client_manager is None
     assert not client.is_running
     await asyncio.wait_for(client.queue.join(), 1)
+
+
+async def test_queued_update_still_sees_handler_registered_before_dispatch(tmp_path):
+    client = make_client(tmp_path, queue_size=1)
+    client.is_running = True
+    client._Client__is_queue_worker = True
+    received = []
+
+    async def handler(_, update):
+        received.append(update.file.id)
+
+    await client.process_update(
+        {"@type": "updateFile", "file": {"@type": "file", "id": 4}}
+    )
+    client.add_handler("updateFile", handler)
+    worker = asyncio.create_task(client._queue_update_worker())
+    try:
+        await asyncio.wait_for(client.queue.join(), 1)
+        assert received == [4]
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
 
 
 async def test_nats_uses_transport_for_parse_and_cancels_requests_on_shutdown(tmp_path):

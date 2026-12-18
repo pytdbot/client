@@ -26,6 +26,7 @@ client = Client(
 | `default_parse_mode` | `"html"`, `"markdown"`, or `"markdownv2"`. |
 | `user_bot` | `True` for a user account. |
 | `workers` | Update worker count (default `5`). `None` handles updates immediately. |
+| `queue_size` | Maximum updates waiting for local workers (default `1000`). `0` allows an unlimited backlog. When full, the queue drops new updates for user handlers. Request replies and internal update handlers still run. |
 | `td_verbosity` / `td_log` | TDLib logging. |
 | `nats_url` / `instance_id` / `no_updates` | [TDLib Server](tdlib-server.md). |
 

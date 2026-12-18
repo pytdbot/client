@@ -112,6 +112,9 @@ class Client(Decorators, Methods):
         workers (``int``, *optional*):
             Number of workers to handle updates. Default is ``5``. If set to ``None``, updates will be immediately handled instead of being queued, which can impact performance.
 
+        queue_size (``int``, *optional*):
+            Maximum number of updates waiting for local workers. Defaults to ``1000``. A full queue drops new updates for user handlers while responses and internal handlers continue. Set to ``0`` for an unlimited queue.
+
         default_handlers_timeout (``float``, *optional*):
             Default timeout for handlers. If set, each handler will be awaited with this timeout (ignored if ``timeout`` is set when registering handler). Default is ``None`` (no timeout)
 
@@ -185,7 +188,9 @@ class Client(Decorators, Methods):
         self.default_handlers_timeout = default_handlers_timeout
         self.no_updates = no_updates
         self.load_messages_before_reply = load_messages_before_reply
-        self.queue = asyncio.Queue()
+        if queue_size < 0:
+            raise ValueError("queue_size must be non-negative")
+        self.queue = asyncio.Queue(maxsize=queue_size)
         self.user_bot = user_bot
         self.my_id = (
             get_bot_id_from_token(self.__token)
@@ -239,6 +244,7 @@ class Client(Decorators, Methods):
             "updateUser": self.__handle_update_user,
         }
         self.__is_queue_worker = False
+        self.__update_queue_full = False
         self.__is_closing = False
         self.__idle_event: asyncio.Event = None
         self.__closed_event: asyncio.Event = None
@@ -1166,6 +1172,13 @@ class Client(Decorators, Methods):
             self.loop.create_task(handler(update_obj))
 
         if not self.is_nats and self.__is_queue_worker:
+            if self.queue.full():
+                if not self.__update_queue_full:
+                    self.logger.warning(
+                        "Update queue full. Dropping updates for user handlers."
+                    )
+                    self.__update_queue_full = True
+                return
             self.queue.put_nowait(update_obj)
         else:
             await self._handle_update(update_obj)
@@ -1307,6 +1320,8 @@ class Client(Decorators, Methods):
                 self.logger.exception("Got worker exception")
             finally:
                 self.queue.task_done()
+                if self.queue.empty():
+                    self.__update_queue_full = False
 
     async def set_td_parameters(self):
         r"""Make a call to :meth:`~pytdbot.Client.setTdlibParameters` with the current client init parameters
@@ -1578,6 +1593,7 @@ class Client(Decorators, Methods):
             while not self.queue.empty():
                 self.queue.get_nowait()
                 self.queue.task_done()
+            self.__update_queue_full = False
 
     def _register_signal_handlers(self):
         def _handle_signal():
