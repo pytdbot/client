@@ -3,101 +3,111 @@ import re
 import sys
 from pathlib import Path
 
-optional_tags = ("; may be null", "; pass null", "; may be empty", "If non-empty,")
+CLASS_DOC = re.compile(r"//@class\s(.*)\s@description\s(.*)")
+DOC_TAG = re.compile(r"@(.*?)\s+([^@]+)")
+DECLARATION = re.compile(r"^(.*?)\s(.*)=\s(\w+);$")
+FIELD = re.compile(r"(\w+):([<\w>]+)")
 
 
 def is_optional(description):
-    return any(tag in description for tag in optional_tags)
+    return (
+        "; may be null" in description
+        or "; pass null" in description
+        or "; may be empty" in description
+        or "If non-empty," in description
+    )
+
+
+def parse_tl(tl, version, commit_hash):
+    classes = {}
+    types = {}
+    updates = {}
+    functions = {}
+    params = {}
+    description = ""
+    started = False
+    in_functions = False
+
+    # TDLib uses //- lines to continue documentation, including inline tags.
+    for line in tl.replace("\n//-", " ").splitlines():
+        if not line:
+            continue
+        if "--functions--" in line:
+            in_functions = True
+            continue
+        if not started:
+            if not line.startswith("//"):
+                continue
+            started = True
+
+        if "@" in line:
+            if line.startswith("//@class") and (class_doc := CLASS_DOC.match(line)):
+                name, class_description = class_doc.groups()
+                classes[name.strip()] = {
+                    "description": class_description.strip(),
+                    "types": [],
+                    "functions": [],
+                }
+                continue
+
+            if tags := DOC_TAG.findall(line):
+                for name, value in tags:
+                    if name.strip() == "description":
+                        description = value.strip()
+                    else:
+                        params[name.replace("param_", "").strip()] = value.strip()
+                continue
+
+        if not (declaration := DECLARATION.match(line)):
+            continue
+
+        name, fields, result_type = declaration.groups()
+        name = name.strip()
+        args = {}
+        for field_name, field_type in FIELD.findall(fields):
+            field_description = params[field_name]
+            args[field_name] = {
+                "description": field_description,
+                "is_optional": is_optional(field_description),
+                "type": field_type,
+            }
+
+        if in_functions:
+            entries = functions
+        elif name.startswith("update"):
+            entries = updates
+        else:
+            entries = types
+        entries[name] = {"description": description, "args": args, "type": result_type}
+        if result_class := classes.get(result_type):
+            result_class["functions" if in_functions else "types"].append(name)
+
+        params = {}
+        description = ""
+
+    return {
+        "name": "Auto-generated JSON TDLib API for Pytdbot ~ https://github.com/pytdbot/client",
+        "version": version,
+        "commit_hash": commit_hash,
+        "classes": classes,
+        "types": types,
+        "updates": updates,
+        "functions": functions,
+    }
 
 
 def main():
     if len(sys.argv) != 3:
         print("Usage: generate_json.py <tdlib_version> <tdlib_commit_hash>")
-        exit(1)
+        sys.exit(1)
 
-    data = {
-        "name": "Auto-generated JSON TDLib API for Pytdbot ~ https://github.com/pytdbot/client",
-        "version": sys.argv[1],
-        "commit_hash": sys.argv[2],
-        "classes": {},
-        "types": {},
-        "updates": {},
-        "functions": {},
-    }
-    params = {}
-
-    start = False
-    is_functions = False
-
-    description = ""
-
-    class_regex = re.compile(
-        r"//@class\s(?P<name>.*)\s@description\s(?P<description>.*)"
-    )
-    parameter_regex = re.compile(r"@(.*?)\s+([^@]+)")
-    end_param_regex = re.compile(r"(?P<name>\w+):(?P<type>[<\w>]+)")
-    end_regex = re.compile(r"^(?P<name>.*?)\s(?P<params>.*)=\s(?P<type>\w+);$")
-
-    tl = Path("td_api.tl").read_text(encoding="utf-8").replace("\n//-", " ")
-
-    for line in tl.splitlines():
-        if "--functions--" in line:
-            is_functions = True
-            continue
-
-        if line.startswith("//"):
-            start = True
-
-        if line != "" and start:
-            if _class := class_regex.match(line):
-                data["classes"][_class.group("name").strip()] = {
-                    "description": _class.group("description").strip(),
-                    "types": [],
-                    "functions": [],
-                }
-            elif _param := parameter_regex.findall(line):
-                for name, _description in _param:
-                    if name.strip() == "description":
-                        description = _description.strip()
-                    else:
-                        params[name.replace("param_", "").strip()] = (
-                            _description.strip()
-                        )
-            elif _end := end_regex.match(line):
-                _data = {
-                    "description": description,
-                    "args": {},
-                    "type": _end.group("type").strip(),
-                }
-
-                for keyv in end_param_regex.finditer(_end.group("params")):
-                    k, v = keyv.group("name").strip(), keyv.group("type").strip()
-                    _data["args"][k] = {
-                        "description": params[k],
-                        "is_optional": is_optional(params[k]),
-                        "type": v,
-                    }
-
-                json_name = _end.group("name").strip()
-                if is_functions:
-                    data["functions"][json_name] = _data
-                    if _data["type"] in data["classes"]:
-                        data["classes"][_data["type"]]["functions"].append(json_name)
-                elif json_name.startswith("update"):
-                    data["updates"][json_name] = _data
-                    if _data["type"] in data["classes"]:
-                        data["classes"][_data["type"]]["types"].append(json_name)
-                else:
-                    data["types"][json_name] = _data
-                    if _data["type"] in data["classes"]:
-                        data["classes"][_data["type"]]["types"].append(json_name)
-
-                params = {}
-                description = ""
+    tl = Path("td_api.tl").read_text(encoding="utf-8")
+    data = parse_tl(tl, sys.argv[1], sys.argv[2])
 
     out = Path("pytdbot/td_api.json")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, indent=4), encoding="utf-8")
+    # The parser builds a tree of fresh containers with no circular references.
+    out.write_text(json.dumps(data, indent=4, check_circular=False), encoding="utf-8")
     print(
         "Classes: {}\nTypes: {}\nFunctions: {}\nUpdates: {}".format(
             len(data["classes"]),
