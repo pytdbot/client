@@ -29,6 +29,21 @@ def test_dict_to_obj_nested_list():
     assert isinstance(restored[1], types.Ok)
 
 
+def test_dict_to_obj_decodes_int64_and_bytes_vectors():
+    stickers = utils.dict_to_obj(
+        {
+            "@type": "updateInstalledStickerSets",
+            "sticker_set_ids": ["9223372036854775807", 42],
+        }
+    )
+    assert stickers.sticker_set_ids == [9223372036854775807, 42]
+    passport = utils.dict_to_obj(
+        {"@type": "inputPassportElementErrorSourceFiles", "file_hashes": ["YQ==", b"b"]}
+    )
+    assert passport.file_hashes == [b"a", b"b"]
+    assert utils.obj_to_dict(passport)["file_hashes"] == ["YQ==", "Yg=="]
+
+
 def test_obj_to_dict_preserves_custom_scalar_conversion():
     class CustomString(str):
         def to_dict(self):

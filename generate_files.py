@@ -216,9 +216,15 @@ def generate_from_dict_body(args):
                 f'd["{name}"] = b64decode(v) if v.__class__ is str else ({default} if v is None else v)'
             )
         elif arg_type.startswith("list[") or arg_type == "list":
+            if arg_data["type"] in ("vector<int64>", "(vector int64)"):
+                item = "int(x) if x.__class__ is str else x"
+            elif arg_type == "list[bytes]":
+                item = "b64decode(x) if x.__class__ is str else x"
+            else:
+                item = "_decode(x, client)"
             lines.append(
                 f'v = data.get("{arg_name}")\n{indent * 2}'
-                f'd["{name}"] = [_decode(x, client) for x in v] if v is not None else {default}'
+                f'd["{name}"] = [{item} for x in v] if v is not None else {default}'
             )
         elif arg_type in ("bool", "str", "float"):
             lines.append(f'd["{name}"] = data.get("{arg_name}", {default})')

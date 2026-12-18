@@ -37266,7 +37266,7 @@ class EmojiStatusCustomEmojis(TlObject):
         d = self.__dict__
         v = data.get("custom_emoji_ids")
         d["custom_emoji_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         d["extra_id"] = data.get("@extra")
 
@@ -74142,7 +74142,11 @@ class InputPassportElementErrorSourceTranslationFiles(
 
         d = self.__dict__
         v = data.get("file_hashes")
-        d["file_hashes"] = [_decode(x, client) for x in v] if v is not None else None
+        d["file_hashes"] = (
+            [b64decode(x) if x.__class__ is str else x for x in v]
+            if v is not None
+            else None
+        )
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -74244,7 +74248,11 @@ class InputPassportElementErrorSourceFiles(TlObject, InputPassportElementErrorSo
 
         d = self.__dict__
         v = data.get("file_hashes")
-        d["file_hashes"] = [_decode(x, client) for x in v] if v is not None else None
+        d["file_hashes"] = (
+            [b64decode(x) if x.__class__ is str else x for x in v]
+            if v is not None
+            else None
+        )
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -90493,7 +90501,7 @@ class MessageProperties(TlObject):
         d["can_set_fact_check"] = data.get("can_set_fact_check", False)
         v = data.get("custom_emoji_ids")
         d["custom_emoji_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         d["has_protected_content_by_current_user"] = data.get(
             "has_protected_content_by_current_user", False
@@ -151178,7 +151186,7 @@ class UpdateGroupCallParticipants(TlObject, Update):
         d["group_call_id"] = v if v.__class__ is int else (0 if v is None else int(v))
         v = data.get("participant_user_ids")
         d["participant_user_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         d["extra_id"] = data.get("@extra")
 
@@ -152797,7 +152805,7 @@ class UpdateInstalledStickerSets(TlObject, Update):
         d["sticker_type"] = _decode(data.get("sticker_type"), client)
         v = data.get("sticker_set_ids")
         d["sticker_set_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         d["extra_id"] = data.get("@extra")
 
@@ -153081,7 +153089,7 @@ class UpdateSavedNotificationSounds(TlObject, Update):
         d = self.__dict__
         v = data.get("notification_sound_ids")
         d["notification_sound_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         d["extra_id"] = data.get("@extra")
 
@@ -154151,11 +154159,11 @@ class UpdateAvailableMessageEffects(TlObject, Update):
         d = self.__dict__
         v = data.get("reaction_effect_ids")
         d["reaction_effect_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         v = data.get("sticker_effect_ids")
         d["sticker_effect_ids"] = (
-            [_decode(x, client) for x in v] if v is not None else None
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
         )
         d["extra_id"] = data.get("@extra")
 
@@ -154681,7 +154689,9 @@ class UpdateTonWalletTonConnectSessionDisconnectRequired(TlObject, Update):
 
         d = self.__dict__
         v = data.get("session_ids")
-        d["session_ids"] = [_decode(x, client) for x in v] if v is not None else None
+        d["session_ids"] = (
+            [int(x) if x.__class__ is str else x for x in v] if v is not None else None
+        )
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
