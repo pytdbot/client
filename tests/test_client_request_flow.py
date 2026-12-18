@@ -273,6 +273,31 @@ async def test_unqueued_unhandled_update_does_not_decode(tmp_path, monkeypatch):
     assert received == [2]
 
 
+async def test_parse_text_uses_local_execute_only_for_short_local_requests(tmp_path):
+    client = make_client(tmp_path, workers=None)
+    executed, sent = [], []
+
+    def execute(request):
+        executed.append(request)
+        return {"@type": "formattedText", "text": "sync"}
+
+    async def reply(request):
+        sent.append(request)
+        return types.FormattedText(text="async")
+
+    client.client_manager = SimpleNamespace(is_running=True, _execute=execute)
+    client.is_running = True
+    offline_transport(client, reply)
+    parsed = await client.parseText("<b>test</b>")
+    assert parsed.text == "sync"
+    assert len(executed) == 1
+    assert executed[0]["parse_mode"] == {"@type": "textParseModeHTML"}
+    assert (await client.parseText("x" * 4097)).text == "async"
+    client.is_nats = True
+    assert (await client.parseText("x")).text == "async"
+    assert len(sent) == 2
+
+
 class OfflineTdJson:
     version = types.TDLIB_VERSION
 

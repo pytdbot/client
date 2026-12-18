@@ -41,6 +41,7 @@ from .utils import (
     obj_to_json,
 )
 
+_MAX_SYNC_PARSE_LENGTH = 4096
 _MAX_EARLY_SEND_RESULTS = 1024
 
 
@@ -781,6 +782,36 @@ class Client(Decorators, Methods):
             break
 
         return result
+
+    async def parseTextEntities(
+        self,
+        *,
+        text: str | None = "",
+        parse_mode: types.TextParseModeMarkdown | types.TextParseModeHTML | None = None,
+    ) -> types.Error | types.FormattedText:
+        """Parse text entities using TDLib."""
+        manager = self.client_manager
+        if (
+            manager is not None
+            and manager.is_running
+            and self.is_running
+            and not self.is_nats
+            and not self.__is_closing
+            and type(text) is str
+            and len(text) <= _MAX_SYNC_PARSE_LENGTH
+            and not self.logger.isEnabledFor(DEBUG)
+        ):
+            request = obj_to_dict(
+                {"@type": "parseTextEntities", "text": text, "parse_mode": parse_mode}
+            )
+            if result := manager._execute(request):
+                parsed = dict_to_obj(result, self)
+                if isinstance(parsed, types.Error) and parsed.message.startswith(
+                    "Failed to parse JSON object as TDLib request:"
+                ):
+                    raise ValueError(parsed.message)
+                return parsed
+        return await super().parseTextEntities(text=text, parse_mode=parse_mode)
 
     async def call_method(self, method: str, **kwargs) -> types.TlObject:
         r"""Call a method. with keyword arguments (``kwargs``) support

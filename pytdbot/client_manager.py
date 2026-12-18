@@ -160,6 +160,9 @@ class ClientManager:
             raise RuntimeError("ClientManager is closed")
         self.__tdjson.send(client_id, request)
 
+    def _execute(self, request: dict) -> dict | None:
+        return self.__tdjson.execute(request)
+
     @property
     def _is_closing(self) -> bool:
         return self.__close_task is not None
