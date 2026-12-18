@@ -273,6 +273,40 @@ async def test_unqueued_unhandled_update_does_not_decode(tmp_path, monkeypatch):
     assert received == [2]
 
 
+@pytest.mark.parametrize("first_error", [False, True])
+@pytest.mark.parametrize(
+    "helper, arguments, edit_method",
+    [
+        ("editTextMessage", {"text": "hello"}, "editMessageText"),
+        ("editRichMessage", {"markdown": "hello"}, "editMessageText"),
+        (
+            "editMessageWithContent",
+            {"content": types.InputMessagePhoto()},
+            "editMessageMedia",
+        ),
+    ],
+)
+async def test_edit_loads_message_only_after_cache_miss(
+    tmp_path, first_error, helper, arguments, edit_method
+):
+    client = make_client(tmp_path)
+    requests = []
+
+    async def reply(request):
+        requests.append((request["@type"], request["@extra"]["id"]))
+        if first_error and len(requests) == 1:
+            return types.Error(code=400, message="Message not found")
+        return message(7)
+
+    offline_transport(client, reply)
+    result = await getattr(client, helper)(chat_id=8, message_id=7, **arguments)
+    assert result.id == 7
+    assert [method for method, _ in requests] == (
+        [edit_method, "getMessage", edit_method] if first_error else [edit_method]
+    )
+    assert len({request_id for _, request_id in requests}) == len(requests)
+
+
 @pytest.mark.parametrize(
     "helper, arguments",
     [
