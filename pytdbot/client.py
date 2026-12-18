@@ -7,6 +7,7 @@ from collections.abc import Callable
 from importlib import import_module
 from importlib import reload as reload_module
 from inspect import iscoroutinefunction
+from json import dumps
 from logging import DEBUG, getLogger
 from os.path import join as join_path
 from pathlib import Path
@@ -670,10 +671,8 @@ class Client(Decorators, Methods):
         request["@extra"] = {"id": create_extra_id()}
         request_method = request["@type"].lower()
 
-        if (
-            self.logger.root.level >= DEBUG or self.logger.level >= DEBUG
-        ):  # dumping all requests may create performance issues
-            self.logger.debug(f"Sending: {obj_to_json(request, indent=4)}")
+        if self.logger.isEnabledFor(DEBUG):
+            self.logger.debug("Sending: %s", dumps(request, indent=4))
 
         is_chat_attempted_load = request_method == "getchat"
         is_message_attempted_load = request_method in self.get_message_methods
