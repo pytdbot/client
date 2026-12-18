@@ -3,7 +3,8 @@ from __future__ import annotations
 import asyncio
 import signal
 import sys
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
 from importlib import import_module
 from importlib import reload as reload_module
 from inspect import iscoroutinefunction
@@ -29,6 +30,7 @@ from .handlers import Decorators, Handler
 from .methods import Methods
 from .types import LogStream, Plugins
 from .utils import (
+    MediaAlbumFuture,
     create_extra_id,
     deepdiff,
     dict_to_obj,
@@ -38,6 +40,17 @@ from .utils import (
     obj_to_dict,
     obj_to_json,
 )
+
+_MAX_EARLY_SEND_RESULTS = 1024
+
+
+@dataclass
+class _PendingMessageResponses:
+    count: int = 0
+    completed: dict[tuple[int, int], types.Message | types.Error] = field(
+        default_factory=dict
+    )
+    overflowed: bool = False
 
 
 class Client(Decorators, Methods):
@@ -209,6 +222,8 @@ class Client(Decorators, Methods):
         self._current_prefix_handlers: tuple = ()
         self.__command_dispatcher = None
         self._results: dict[str, asyncio.Future] = {}
+        self.__message_results: dict[tuple[int, int], asyncio.Future] = {}
+        self.__pending_message_responses: dict[int, _PendingMessageResponses] = {}
         self._workers_tasks = None
         self.__wait_login: asyncio.Event = None
         self.__authorization_state: str = None
@@ -871,22 +886,75 @@ class Client(Decorators, Methods):
         return True
 
     def _cancel_pending_requests(self) -> None:
-        for future in self._results.values():
-            future.cancel()
-        self._results.clear()
+        for results in (self._results, self.__message_results):
+            for future in results.values():
+                future.cancel()
+            results.clear()
+        self.__pending_message_responses.clear()
 
-    def _create_request_future(
-        self, request: dict, result_id: str | None = None, handle_result: bool = True
-    ) -> asyncio.Future:
-        result = asyncio.Future()
+    async def _wait_for_message_send(
+        self,
+        chat_id: int,
+        send: Awaitable[types.Message | types.Messages | types.Error],
+    ) -> types.Message | types.Messages | types.Error:
+        responses = self.__pending_message_responses.get(chat_id)
+        if responses is None:
+            responses = self.__pending_message_responses[chat_id] = (
+                _PendingMessageResponses()
+            )
+        responses.count += 1
+        registered = []
+        waiter = None
+        try:
+            try:
+                result = await send
+                if isinstance(result, types.Error):
+                    return result
 
-        result.request = request
+                messages = (
+                    result.messages if isinstance(result, types.Messages) else (result,)
+                )
+                if not any(
+                    isinstance(message.sending_state, types.MessageSendingStatePending)
+                    for message in messages
+                ):
+                    return result
+                if self.__closed_event is not None and self.__closed_event.is_set():
+                    raise RuntimeError("Client is closed")
 
-        if handle_result:
-            self._results[
-                result_id if result_id is not None else request["@extra"]["id"]
-            ] = result
-        return result
+                waiter = (
+                    MediaAlbumFuture(types.Messages(total_count=len(messages)))
+                    if isinstance(result, types.Messages)
+                    else asyncio.get_running_loop().create_future()
+                )
+                for message in messages:
+                    if not isinstance(
+                        message.sending_state, types.MessageSendingStatePending
+                    ):
+                        waiter.set_result(message)
+                        continue
+                    key = (message.chat_id, message.id)
+                    if key in responses.completed:
+                        waiter.set_result(responses.completed.pop(key))
+                    elif responses.overflowed:
+                        raise RuntimeError("Too many early TDLib send completions")
+                    else:
+                        self.__message_results[key] = waiter
+                        registered.append(key)
+            finally:
+                responses.count -= 1
+                if (
+                    not responses.count
+                    and self.__pending_message_responses.get(chat_id) is responses
+                ):
+                    del self.__pending_message_responses[chat_id]
+            return await waiter
+        finally:
+            for key in registered:
+                if self.__message_results.get(key) is waiter:
+                    del self.__message_results[key]
+            if waiter is not None and not waiter.done():
+                waiter.cancel()
 
     async def __send(self, request: dict) -> None:
         if self.is_nats:
@@ -1315,27 +1383,44 @@ class Client(Decorators, Methods):
     async def __handle_update_message_succeeded(
         self, update: types.UpdateMessageSendSucceeded
     ):
-        m_id = f"{update.message.chat_id}:{update.old_message_id}"
-
-        if result := self._results.pop(m_id, None):
-            result.set_result(update.message)
+        self.__resolve_message_send(
+            update.message.chat_id, update.old_message_id, update.message
+        )
 
     async def __handle_update_message_failed(
         self, update: types.UpdateMessageSendFailed
     ):
-        await self.deleteMessages(
-            chat_id=update.message.chat_id,
-            message_ids=[
-                update.message.id,
-            ],
+        self.__resolve_message_send(
+            update.message.chat_id,
+            update.old_message_id,
+            update.message if update.message.media_album_id else update.error,
         )
-
-        m_id = f"{update.message.chat_id}:{update.old_message_id}"
-
-        if result := self._results.pop(m_id, None):
-            result.set_result(
-                update.error if not update.message.media_album_id else update.message
+        try:
+            await self.deleteMessages(
+                chat_id=update.message.chat_id, message_ids=[update.message.id]
             )
+        except Exception:
+            self.logger.exception("Failed to delete message after send failure")
+
+    def __resolve_message_send(
+        self, chat_id: int, message_id: int, result: types.Message | types.Error
+    ) -> None:
+        key = (chat_id, message_id)
+        if (waiter := self.__message_results.pop(key, None)) is not None:
+            if not waiter.done():
+                waiter.set_result(result)
+            return
+
+        # A completion can arrive before sendMessage returns its temporary ID.
+        # Chat ID 0 covers callback replies where the chat is not known yet.
+        for pending_chat_id in (chat_id, 0):
+            if (
+                responses := self.__pending_message_responses.get(pending_chat_id)
+            ) is not None:
+                if len(responses.completed) < _MAX_EARLY_SEND_RESULTS:
+                    responses.completed[key] = result
+                else:
+                    responses.overflowed = True
 
     async def __handle_update_option(self, update: types.UpdateOption):
         if isinstance(update.value, types.OptionValueBoolean):

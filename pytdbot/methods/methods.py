@@ -54,7 +54,6 @@ from ..types import (
     TextParseModeHTML,
     TextParseModeMarkdown,
 )
-from ..utils import MediaAlbumFuture
 from .td_functions import TDLibFunctions
 
 
@@ -182,26 +181,20 @@ class Methods(TDLibFunctions):
         ):
             await self.getMessage(chat_id=chat_id, message_id=reply_to.message_id)
 
-        res = await self.sendMessageAlbum(
-            chat_id=chat_id,
-            topic_id=topic_id,
-            reply_to=reply_to,
-            options=MessageSendOptions(
-                disable_notification=disable_notification,
-                protect_content=protect_content,
-                allow_paid_broadcast=allow_paid_broadcast,
+        return await self._wait_for_message_send(
+            chat_id,
+            self.sendMessageAlbum(
+                chat_id=chat_id,
+                topic_id=topic_id,
+                reply_to=reply_to,
+                options=MessageSendOptions(
+                    disable_notification=disable_notification,
+                    protect_content=protect_content,
+                    allow_paid_broadcast=allow_paid_broadcast,
+                ),
+                input_message_contents=contents,
             ),
-            input_message_contents=contents,
         )
-
-        if not res:
-            return res
-
-        album_future = MediaAlbumFuture(res)
-        for message in res.messages:
-            self._results[f"{message.chat_id}:{message.id}"] = album_future
-
-        return await album_future
 
     async def sendTextMessage(
         self,
@@ -3015,7 +3008,7 @@ class Methods(TDLibFunctions):
             await self.getMessage(chat_id=chat_id, message_id=reply_to.message_id)
 
         if callback_query_id and not topic_id and not reply_to:
-            res = await self.replyToCallbackQueryWithEphemeralMessage(
+            send = self.replyToCallbackQueryWithEphemeralMessage(
                 callback_query_id=callback_query_id,
                 replace_callback_query_message=replace_callback_query_message,
                 protect_content=protect_content,
@@ -3023,7 +3016,7 @@ class Methods(TDLibFunctions):
                 input_message_content=content,
             )
         elif not receiver_user_id and not callback_query_id:
-            res = await self.sendMessage(
+            send = self.sendMessage(
                 chat_id=chat_id,
                 topic_id=topic_id,
                 reply_to=reply_to,
@@ -3038,7 +3031,7 @@ class Methods(TDLibFunctions):
                 input_message_content=content,
             )
         else:
-            res = await self.sendEphemeralMessage(
+            send = self.sendEphemeralMessage(
                 chat_id=chat_id,
                 topic_id=topic_id,
                 receiver_user_id=receiver_user_id,
@@ -3050,13 +3043,7 @@ class Methods(TDLibFunctions):
                 input_message_content=content,
             )
 
-        if isinstance(res, Error):
-            return res
-
-        if res.sending_state is None:
-            return res
-
-        return await self._create_request_future(None, f"{res.chat_id}:{res.id}")
+        return await self._wait_for_message_send(chat_id, send)
 
     async def createStarsInvoice(
         self,
