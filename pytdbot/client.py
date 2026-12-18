@@ -668,19 +668,28 @@ class Client(Decorators, Methods):
         """
 
         request = obj_to_dict(request)
-        request["@extra"] = {"id": create_extra_id()}
         request_method = request["@type"].lower()
-
-        if self.logger.isEnabledFor(DEBUG):
-            self.logger.debug("Sending: %s", dumps(request, indent=4))
-
+        is_debug = self.logger.isEnabledFor(DEBUG)
         is_chat_attempted_load = request_method == "getchat"
         is_message_attempted_load = request_method in self.get_message_methods
 
         while True:
-            future = self._create_request_future(request)
-            await self.__send(request)
-            result = await future
+            if self.__closed_event is not None and self.__closed_event.is_set():
+                raise RuntimeError("Client is closed")
+            request_id = create_extra_id()
+            request["@extra"] = {"id": request_id}
+            if is_debug:
+                self.logger.debug("Sending: %s", dumps(request, indent=4))
+
+            future = asyncio.get_running_loop().create_future()
+            self._results[request_id] = future
+            try:
+                await self.__send(request)
+                result = await future
+            finally:
+                self._results.pop(request_id, None)
+                if not future.done():
+                    future.cancel()
 
             if not isinstance(result, types.Error):
                 break
@@ -861,6 +870,11 @@ class Client(Decorators, Methods):
 
         return True
 
+    def _cancel_pending_requests(self) -> None:
+        for future in self._results.values():
+            future.cancel()
+        self._results.clear()
+
     def _create_request_future(
         self, request: dict, result_id: str | None = None, handle_result: bool = True
     ) -> asyncio.Future:
@@ -1018,16 +1032,24 @@ class Client(Decorators, Methods):
 
         is_debug = self.logger.isEnabledFor(DEBUG)
 
-        if extra := update.get("@extra"):
-            result_id = extra["id"]
+        if isinstance(extra := update.get("@extra"), dict) and extra:
+            result_id = extra.get("id")
 
             if is_debug:
                 self.logger.debug(
                     f"Received result for {result_id}: {obj_to_json(update, indent=4)}"
                 )
 
-            if result_id and (result := self._results.pop(result_id, None)):
-                result.set_result(dict_to_obj(update, self))
+            if isinstance(result_id, str) and (
+                result := self._results.pop(result_id, None)
+            ):
+                if not result.done():
+                    try:
+                        decoded = dict_to_obj(update, self)
+                    except Exception as exc:
+                        result.set_exception(exc)
+                    else:
+                        result.set_result(decoded)
 
             elif update["@type"] == "error" and "option" in extra:
                 self.logger.error(f"{extra['option']}: {update['message']}")
@@ -1419,6 +1441,7 @@ class Client(Decorators, Methods):
     def __stop_client(self) -> None:
         self.is_authenticated = False
         self.is_running = False
+        self._cancel_pending_requests()
 
         if self.__is_queue_worker:
             for worker_task in self._workers_tasks:
