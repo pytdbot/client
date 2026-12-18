@@ -10,6 +10,8 @@ from .tdjson import TdJson
 
 logger = logging.getLogger(__name__)
 
+_RECEIVE_TIMEOUT = 0.1
+
 
 class ClientManager:
     """Client manager for Pytdbot"""
@@ -45,7 +47,7 @@ class ClientManager:
                 Event loop to use
         """
 
-        if clients and not isinstance(clients, (list, pytdbot.Client)):
+        if clients is not None and not isinstance(clients, (list, pytdbot.Client)):
             raise TypeError("clients must be a list of pytdbot.Client")
 
         self.loop = loop or asyncio.get_running_loop()
@@ -55,31 +57,34 @@ class ClientManager:
         self.__clients: dict[int, pytdbot.Client] = {}
 
         if isinstance(clients, list):
-            self.__pending_clients = clients
+            self.__pending_clients = tuple(clients)
             self.start_clients_on_add = True
         elif isinstance(clients, pytdbot.Client):
-            self.__pending_clients = [clients]
+            self.__pending_clients = (clients,)
             self.start_clients_on_add = False
         else:
-            self.__pending_clients = None
+            self.__pending_clients = ()
             self.start_clients_on_add = False
 
         self.__receiver_task = None
+        self.__close_task = None
         self.__should_exit = False
         self.is_running = False
 
     async def start(self) -> None:
         """Start the Client Manager"""
 
+        if self.__close_task is not None:
+            raise RuntimeError("ClientManager is closed")
         if self.is_running:
             return
 
+        self.is_running = True
         self.__receiver_task = self.loop.create_task(self.__td_receiver_loop())
 
-        for client in self.__pending_clients:
+        pending_clients, self.__pending_clients = self.__pending_clients, ()
+        for client in pending_clients:
             await self.add_client(client, start_client=self.start_clients_on_add)
-
-        self.__pending_clients = None
 
     async def add_client(
         self, client: pytdbot.Client, start_client: bool = False
@@ -96,10 +101,13 @@ class ClientManager:
 
         if not isinstance(client, pytdbot.Client):
             raise TypeError("client must be an instance of pytdbot.Client")
+        if self.__close_task is not None:
+            raise RuntimeError("ClientManager is closed")
 
         client_id = self.__tdjson.create_client_id()
         client.client_id = client_id
         client.client_manager = self
+        client.loop = self.loop
 
         self.__clients[client_id] = client
 
@@ -119,12 +127,19 @@ class ClientManager:
                 Whether to close the client before removing. Default is ``False``
         """
 
-        client = self.__clients.pop(client_id, None)
-        if not client:
+        client = self.__clients.get(client_id)
+        if client is None:
             raise ValueError(f"Client with ID {client_id} not found")
 
-        if close_client:
+        if close_client and not (
+            client.is_running is False
+            and client.authorization_state == "authorizationStateClosed"
+        ):
             await client.stop()
+        self.__clients.pop(client_id, None)
+        if client.client_manager is self and client.client_id == client_id:
+            client.client_manager = None
+            client.client_id = None
         logger.debug(f"Client {client_id} deleted")
 
     def send(self, client_id: int, request: dict) -> None:
@@ -138,7 +153,15 @@ class ClientManager:
                 Request to send
         """
 
+        if self.__should_exit or (
+            self.__receiver_task is not None and self.__receiver_task.done()
+        ):
+            raise RuntimeError("ClientManager is closed")
         self.__tdjson.send(client_id, request)
+
+    @property
+    def _is_closing(self) -> bool:
+        return self.__close_task is not None
 
     def check_tdlib_version(self):
         if self.__tdjson.version != pytdbot.types.TDLIB_VERSION:
@@ -153,31 +176,39 @@ class ClientManager:
             max_workers=1, thread_name_prefix="ClientManager"
         ) as executor:
             try:
-                self.is_running = True
                 logger.info("ClientManager started")
 
                 while not self.__should_exit:
-                    update = await self.loop.run_in_executor(
-                        executor,
-                        self.__tdjson.receive,
-                        100000.0,  # Seconds
-                    )
-
-                    if not update or self.__should_exit:
+                    try:
+                        update = await self.loop.run_in_executor(
+                            executor, self.__tdjson.receive, _RECEIVE_TIMEOUT
+                        )
+                    except ValueError:
+                        logger.exception("Failed to decode TDLib response")
                         continue
-
-                    client = self.__clients.get(update["@client_id"])
-                    if client:
+                    if self.__should_exit:
+                        break
+                    if update is None:
+                        continue
+                    if not isinstance(update, dict):
+                        logger.warning("Received an invalid TDLib response")
+                        continue
+                    client_id = update.get("@client_id")
+                    if not isinstance(client_id, int):
+                        logger.debug("Received TDLib response without a client ID")
+                        continue
+                    client = self.__clients.get(client_id)
+                    if client is not None:
                         self.loop.create_task(client.process_update(update))
                     else:
-                        logger.warning(
-                            f"Unknown client ID in update: {update['@client_id']}"
-                        )
+                        logger.warning("Unknown client ID in update: %s", client_id)
 
             except Exception:
                 logger.exception("Error in td_receiver")
             finally:
                 self.is_running = False
+                for client in self.__clients.values():
+                    client._on_receiver_stopped()
                 logger.debug("ClientManager stopped")
 
     async def close(self, close_all_clients: bool = False) -> bool:
@@ -190,19 +221,31 @@ class ClientManager:
         Returns:
             ``bool``
         """
-        if self.__should_exit:
-            return True
+        if self.__close_task is None:
+            self.__close_task = self.loop.create_task(self.__close(close_all_clients))
+        return await asyncio.shield(self.__close_task)
 
-        self.__should_exit = True
-
-        if close_all_clients:
-            for client_id in list(self.__clients.keys()):
-                await self.delete_client(client_id, close_client=True)
-
-        # Send dummy request to wake up receiver
-        self.send(0, {"@type": "getOption", "name": "version"})
-
-        await self.__receiver_task
-
-        logger.info("ClientManager closed")
+    async def __close(self, close_all_clients: bool) -> bool:
+        try:
+            if close_all_clients and self.__clients:
+                if self.__receiver_task is None:
+                    self.is_running = True
+                    self.__receiver_task = self.loop.create_task(
+                        self.__td_receiver_loop()
+                    )
+                results = await asyncio.gather(
+                    *(
+                        self.delete_client(client_id, close_client=True)
+                        for client_id in self.__clients
+                    ),
+                    return_exceptions=True,
+                )
+                for result in results:
+                    if isinstance(result, BaseException):
+                        raise result
+        finally:
+            self.__should_exit = True
+            if self.__receiver_task is not None:
+                await self.__receiver_task
+            logger.info("ClientManager closed")
         return True

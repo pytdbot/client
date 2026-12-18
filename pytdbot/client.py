@@ -194,6 +194,7 @@ class Client(Decorators, Methods):
         )
         self.client_id = None
         self.client_manager = None
+        self.__owns_client_manager = False
         self.logger = getLogger(f"{__name__}:{self.my_id or 0}")
         self.td_verbosity = td_verbosity
         self.td_log = td_log
@@ -225,6 +226,7 @@ class Client(Decorators, Methods):
         self.__message_results: dict[tuple[int, int], asyncio.Future] = {}
         self.__pending_message_responses: dict[int, _PendingMessageResponses] = {}
         self._workers_tasks = None
+        self.__stop_task = None
         self.__wait_login: asyncio.Event = None
         self.__authorization_state: str = None
         self.__cache = {"is_coro_filter": {}}
@@ -293,6 +295,8 @@ class Client(Decorators, Methods):
             self.loop = asyncio.get_running_loop()
             self.__idle_event = asyncio.Event()
             self.__closed_event = asyncio.Event()
+            self.__is_closing = False
+            self.__stop_task = None
 
             if self.is_nats:
                 await self.__start_nats()
@@ -302,8 +306,10 @@ class Client(Decorators, Methods):
                 self.client_manager = ClientManager(
                     self, self.lib_path, self.td_verbosity, loop=self.loop
                 )
+                self.__owns_client_manager = True
                 await self.client_manager.start()
-                self.is_running = True
+
+            self.is_running = True
 
             if isinstance(self.td_log, LogStream) and not self.is_nats:
                 await self.__send(
@@ -843,46 +849,58 @@ class Client(Decorators, Methods):
         ):
             raise RuntimeError("Instance is not running")
 
+        if self.__stop_task is None or self.__stop_task.done():
+            self.__is_closing = True
+            self.__stop_task = asyncio.create_task(self.__stop())
+        return await asyncio.shield(self.__stop_task)
+
+    async def __stop(self) -> bool:
         self.logger.info("Waiting for TDLib to close...")
+        if self.__closed_event is None:
+            self.__closed_event = asyncio.Event()
+        if self.__idle_event is None:
+            self.__idle_event = asyncio.Event()
+        if self.authorization_state == "authorizationStateClosed":
+            self.__closed_event.set()
+        try:
+            if self.authorization_state not in {
+                "authorizationStateClosing",
+                "authorizationStateClosed",
+            }:
+                try:
+                    await self.close()
+                except asyncio.CancelledError:
+                    if not self.__closed_event.is_set():
+                        raise
 
-        self.__is_closing = True
-
-        if self.authorization_state not in {
-            "authorizationStateClosing",
-            "authorizationStateClosed",
-        }:
-            await self.close()
-
-        if self.is_nats:
-            # fake closing because TDLib Server doesn't allow close() from workers
-            await self.process_update(
-                obj_to_dict(
-                    types.UpdateAuthorizationState(
-                        authorization_state=types.AuthorizationStateClosing()
+            if self.is_nats:
+                # TDLib Server does not allow workers to close its client.
+                for state in (
+                    types.AuthorizationStateClosing(),
+                    types.AuthorizationStateClosed(),
+                ):
+                    await self.process_update(
+                        obj_to_dict(
+                            types.UpdateAuthorizationState(authorization_state=state)
+                        )
                     )
-                )
-            )
-            await self.process_update(
-                obj_to_dict(
-                    types.UpdateAuthorizationState(
-                        authorization_state=types.AuthorizationStateClosed()
-                    )
-                )
-            )
 
-        await self.__closed_event.wait()
-
-        if self.is_nats:
-            await self.__nc.close()
-
-        self.__stop_client()
-
-        if self.client_manager and not self.client_manager.start_clients_on_add:
-            await self.client_manager.close()
-
+            await self.__closed_event.wait()
+        finally:
+            try:
+                if self.is_nats and self.__nc is not None:
+                    await self.__nc.close()
+            finally:
+                await self.__stop_client()
+                if self.__owns_client_manager:
+                    manager = self.client_manager
+                    if not manager._is_closing:
+                        await manager.close()
+                    self.client_manager = None
+                    self.client_id = None
+                    self.__owns_client_manager = False
+                self.__idle_event.set()
         self.logger.info("Instance closed")
-        self.__idle_event.set()
-
         return True
 
     def _cancel_pending_requests(self) -> None:
@@ -891,6 +909,11 @@ class Client(Decorators, Methods):
                 future.cancel()
             results.clear()
         self.__pending_message_responses.clear()
+
+    def _on_receiver_stopped(self) -> None:
+        self._cancel_pending_requests()
+        if self.__closed_event is not None:
+            self.__closed_event.set()
 
     async def _wait_for_message_send(
         self,
@@ -1266,12 +1289,14 @@ class Client(Decorators, Methods):
                 await self.__run_finalizers(update)
 
     async def _queue_update_worker(self):
-        self.is_running = True
         while self.is_running:
+            update = await self.queue.get()
             try:
-                await self._handle_update(await self.queue.get())
+                await self._handle_update(update)
             except Exception:
                 self.logger.exception("Got worker exception")
+            finally:
+                self.queue.task_done()
 
     async def set_td_parameters(self):
         r"""Make a call to :meth:`~pytdbot.Client.setTdlibParameters` with the current client init parameters
@@ -1340,6 +1365,11 @@ class Client(Decorators, Methods):
         self, update: types.UpdateAuthorizationState
     ):
         self.__authorization_state = update.authorization_state.getType()
+        if self.__is_closing and self.authorization_state not in {
+            "authorizationStateClosing",
+            "authorizationStateClosed",
+        }:
+            return
 
         self.logger.info(
             f"Authorization state changed to {self.authorization_state.removeprefix('authorizationState')}"
@@ -1370,8 +1400,10 @@ class Client(Decorators, Methods):
         if self.authorization_state == "authorizationStateClosing":
             self.__is_closing = True
         elif self.authorization_state == "authorizationStateClosed":
-            self.__closed_event.set()
-            if self.__is_closing is False:
+            self._cancel_pending_requests()
+            if self.__closed_event is not None:
+                self.__closed_event.set()
+            if self.__stop_task is None:
                 await self.stop()
 
     async def __handle_connection_state(self, update: types.UpdateConnectionState):
@@ -1523,14 +1555,19 @@ class Client(Decorators, Methods):
             await self.stop()
             raise AuthorizationError(res.message)
 
-    def __stop_client(self) -> None:
+    async def __stop_client(self) -> None:
         self.is_authenticated = False
         self.is_running = False
         self._cancel_pending_requests()
 
         if self.__is_queue_worker:
+            self.__is_queue_worker = False
             for worker_task in self._workers_tasks:
                 worker_task.cancel()
+            await asyncio.gather(*self._workers_tasks, return_exceptions=True)
+            while not self.queue.empty():
+                self.queue.get_nowait()
+                self.queue.task_done()
 
     def _register_signal_handlers(self):
         def _handle_signal():

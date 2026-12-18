@@ -1,10 +1,12 @@
 import asyncio
 import logging
+from queue import Empty, Queue
 
 import pytest
 
-from pytdbot import Client, types, utils
+from pytdbot import Client, ClientManager, types, utils
 from pytdbot import client as client_module
+from pytdbot import client_manager as manager_module
 
 
 def make_client(tmp_path, **kwargs):
@@ -221,3 +223,106 @@ async def test_send_failure_resolves_while_deletion_is_pending(tmp_path, monkeyp
     finally:
         finish_delete.set()
         await asyncio.sleep(0)
+
+
+class OfflineTdJson:
+    version = types.TDLIB_VERSION
+
+    def __init__(self, *_):
+        self.updates = Queue()
+        self.client_id = 0
+
+    def create_client_id(self):
+        self.client_id += 1
+        return self.client_id
+
+    def send(self, client_id, request):
+        assert client_id > 0
+        if request["@type"] == "testCallEmpty":
+            return
+        self.updates.put(
+            {"@client_id": client_id, "@type": "ok", "@extra": request["@extra"]}
+        )
+        if request["@type"] == "close":
+            self.updates.put(
+                {
+                    "@client_id": client_id,
+                    "@type": "updateAuthorizationState",
+                    "authorization_state": {"@type": "authorizationStateClosed"},
+                }
+            )
+
+    def receive(self, timeout):
+        try:
+            return self.updates.get(timeout=timeout)
+        except Empty:
+            return None
+
+
+async def test_empty_manager_closes_with_replies_routed(tmp_path, monkeypatch):
+    monkeypatch.setattr(manager_module, "TdJson", OfflineTdJson)
+    manager = ClientManager()
+    await manager.start()
+    await manager.start()
+
+    client = make_client(tmp_path, workers=None)
+    await manager.add_client(client, start_client=True)
+    transport = manager._ClientManager__tdjson
+    transport.updates.put({"@type": "error", "message": "missing client ID"})
+    transport.updates.put({"@client_id": [], "@type": "invalid"})
+    assert isinstance(
+        await asyncio.wait_for(client.getOption(name="version"), 1), types.Ok
+    )
+
+    pending = asyncio.create_task(client.invoke({"@type": "testCallEmpty"}))
+    await asyncio.sleep(0)
+    assert client._results
+
+    await asyncio.wait_for(
+        asyncio.gather(manager.close(close_all_clients=True), manager.close()), 1
+    )
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    assert not manager.is_running
+    assert not client.is_running
+    assert client.authorization_state == "authorizationStateClosed"
+    assert client.client_manager is None
+
+
+async def test_owned_manager_can_close_its_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(manager_module, "TdJson", OfflineTdJson)
+    client = make_client(tmp_path)
+    await client.start(wait_login=False)
+    manager = client.client_manager
+    assert await asyncio.wait_for(manager.close(close_all_clients=True), 1)
+    assert client.client_manager is None
+    assert not client.is_running
+    await asyncio.wait_for(client.queue.join(), 1)
+
+
+async def test_native_closed_update_stops_owned_client(tmp_path, monkeypatch):
+    monkeypatch.setattr(manager_module, "TdJson", OfflineTdJson)
+    client = make_client(tmp_path)
+    await client.start(wait_login=False)
+    assert isinstance(await asyncio.wait_for(client.close(), 1), types.Ok)
+    await asyncio.wait_for(client.idle(), 1)
+    assert not client.is_running
+    assert client.client_manager is None
+
+
+async def test_stop_can_finish_when_closed_update_precedes_the_reply(tmp_path):
+    client = make_client(tmp_path)
+    client.is_running = True
+
+    async def reply(request):
+        assert request["@type"] == "close"
+        await client.process_update(
+            {
+                "@type": "updateAuthorizationState",
+                "authorization_state": {"@type": "authorizationStateClosed"},
+            }
+        )
+
+    offline_transport(client, reply)
+    assert await asyncio.wait_for(client.stop(), 1)
+    assert not client._results
