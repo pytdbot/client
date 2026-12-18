@@ -2104,7 +2104,11 @@ class Methods(TDLibFunctions):
             :class:`~pytdbot.types.Message` or :class:`~pytdbot.types.Ok` for Ephemeral and inline messages
         """
 
-        if not inline_message_id and not self.use_message_database:
+        if (
+            not inline_message_id
+            and not ephemeral_message_id
+            and not self.use_message_database
+        ):
             load_message = await self.getMessage(chat_id=chat_id, message_id=message_id)
             if isinstance(load_message, Error):
                 return load_message
@@ -2240,7 +2244,11 @@ class Methods(TDLibFunctions):
         if markdown and html:
             raise ValueError("Only one of markdown or html can be provided")
 
-        if not inline_message_id and not self.use_message_database:
+        if (
+            not inline_message_id
+            and not ephemeral_message_id
+            and not self.use_message_database
+        ):
             load_message = await self.getMessage(chat_id=chat_id, message_id=message_id)
             if isinstance(load_message, Error):
                 return load_message

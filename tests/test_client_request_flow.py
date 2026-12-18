@@ -273,6 +273,28 @@ async def test_unqueued_unhandled_update_does_not_decode(tmp_path, monkeypatch):
     assert received == [2]
 
 
+@pytest.mark.parametrize(
+    "helper, arguments",
+    [
+        ("editTextMessage", {"text": "hello"}),
+        ("editRichMessage", {"markdown": "hello"}),
+    ],
+)
+async def test_ephemeral_edits_use_the_ephemeral_id(tmp_path, helper, arguments):
+    client = make_client(tmp_path)
+
+    async def reply(request):
+        assert request["@type"] == "editEphemeralMessage"
+        assert request["ephemeral_message_id"] == 9
+        return types.Ok()
+
+    offline_transport(client, reply)
+    result = await getattr(client, helper)(
+        chat_id=8, ephemeral_message_id=9, **arguments
+    )
+    assert isinstance(result, types.Ok)
+
+
 async def test_parse_text_uses_local_execute_only_for_short_local_requests(tmp_path):
     client = make_client(tmp_path, workers=None)
     executed, sent = [], []
