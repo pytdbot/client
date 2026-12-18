@@ -11,6 +11,7 @@ from .tdjson import TdJson
 logger = logging.getLogger(__name__)
 
 _RECEIVE_TIMEOUT = 0.1
+_RECEIVE_BATCH_SIZE = 32
 
 
 class ClientManager:
@@ -171,6 +172,22 @@ class ClientManager:
                 "This may cause unexpected behavior or errors"
             )
 
+    def __receive_batch(self) -> list[dict]:
+        receive = self.__tdjson.receive
+        batch = []
+        timeout = _RECEIVE_TIMEOUT
+        for _ in range(_RECEIVE_BATCH_SIZE):
+            try:
+                update = receive(timeout)
+            except ValueError:
+                logger.exception("Failed to decode TDLib response")
+            else:
+                if update is None:
+                    break
+                batch.append(update)
+            timeout = 0.0
+        return batch
+
     async def __td_receiver_loop(self) -> None:
         with ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="ClientManager"
@@ -179,29 +196,24 @@ class ClientManager:
                 logger.info("ClientManager started")
 
                 while not self.__should_exit:
-                    try:
-                        update = await self.loop.run_in_executor(
-                            executor, self.__tdjson.receive, _RECEIVE_TIMEOUT
-                        )
-                    except ValueError:
-                        logger.exception("Failed to decode TDLib response")
-                        continue
+                    batch = await self.loop.run_in_executor(
+                        executor, self.__receive_batch
+                    )
                     if self.__should_exit:
                         break
-                    if update is None:
-                        continue
-                    if not isinstance(update, dict):
-                        logger.warning("Received an invalid TDLib response")
-                        continue
-                    client_id = update.get("@client_id")
-                    if not isinstance(client_id, int):
-                        logger.debug("Received TDLib response without a client ID")
-                        continue
-                    client = self.__clients.get(client_id)
-                    if client is not None:
-                        self.loop.create_task(client.process_update(update))
-                    else:
-                        logger.warning("Unknown client ID in update: %s", client_id)
+                    for update in batch:
+                        if not isinstance(update, dict):
+                            logger.warning("Received an invalid TDLib response")
+                            continue
+                        client_id = update.get("@client_id")
+                        if not isinstance(client_id, int):
+                            logger.debug("Received TDLib response without a client ID")
+                            continue
+                        client = self.__clients.get(client_id)
+                        if client is not None:
+                            self.loop.create_task(client.process_update(update))
+                        else:
+                            logger.warning("Unknown client ID in update: %s", client_id)
 
             except Exception:
                 logger.exception("Error in td_receiver")

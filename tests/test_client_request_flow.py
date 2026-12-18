@@ -260,7 +260,9 @@ class OfflineTdJson:
             return None
 
 
-async def test_empty_manager_closes_with_replies_routed(tmp_path, monkeypatch):
+async def test_empty_manager_batches_and_closes_with_replies_routed(
+    tmp_path, monkeypatch
+):
     monkeypatch.setattr(manager_module, "TdJson", OfflineTdJson)
     manager = ClientManager()
     await manager.start()
@@ -271,6 +273,8 @@ async def test_empty_manager_closes_with_replies_routed(tmp_path, monkeypatch):
     transport = manager._ClientManager__tdjson
     transport.updates.put({"@type": "error", "message": "missing client ID"})
     transport.updates.put({"@client_id": [], "@type": "invalid"})
+    for _ in range(40):
+        transport.updates.put({"@type": "updateFile", "@client_id": client.client_id})
     assert isinstance(
         await asyncio.wait_for(client.getOption(name="version"), 1), types.Ok
     )
