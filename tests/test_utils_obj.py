@@ -27,3 +27,16 @@ def test_dict_to_obj_nested_list():
     )
     assert isinstance(restored[0], types.Error)
     assert isinstance(restored[1], types.Ok)
+
+
+def test_obj_to_dict_preserves_custom_scalar_conversion():
+    class CustomString(str):
+        def to_dict(self):
+            return {"value": str(self)}
+
+    assert utils.obj_to_dict([CustomString("custom"), True, 0, None]) == [
+        {"value": "custom"},
+        True,
+        0,
+        None,
+    ]

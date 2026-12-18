@@ -12,6 +12,16 @@ def obj_to_json(obj: Any, **kwargs: Any) -> str:
 
 
 def obj_to_dict(obj: Any) -> Any:
+    obj_type = type(obj)
+    if (
+        obj is None
+        or obj_type is str
+        or obj_type is int
+        or obj_type is bool
+        or obj_type is float
+    ):
+        return obj
+
     if hasattr(obj, "to_dict"):
         return obj_to_dict(obj.to_dict())
     elif isinstance(obj, list):
