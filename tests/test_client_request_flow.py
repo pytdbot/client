@@ -251,6 +251,28 @@ async def test_full_update_queue_keeps_replies_and_internal_updates(tmp_path):
     assert client.queue.get_nowait().file.id == 1
 
 
+async def test_unqueued_unhandled_update_does_not_decode(tmp_path, monkeypatch):
+    client = make_client(tmp_path, workers=None)
+    decoded = []
+    received = []
+
+    def decode(update, owner):
+        decoded.append(update)
+        return utils.dict_to_obj(update, owner)
+
+    async def handler(_, update):
+        received.append(update.file.id)
+
+    monkeypatch.setattr(client_module, "dict_to_obj", decode)
+    update = {"@type": "updateFile", "file": {"@type": "file", "id": 2}}
+    await client.process_update(update)
+    assert not decoded
+    client.add_handler("updateFile", handler)
+    await client.process_update(update)
+    assert decoded == [update]
+    assert received == [2]
+
+
 class OfflineTdJson:
     version = types.TDLIB_VERSION
 

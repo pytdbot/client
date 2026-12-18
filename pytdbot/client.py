@@ -1166,22 +1166,28 @@ class Client(Decorators, Methods):
         if is_debug:
             self.logger.debug(f"Received: {obj_to_json(update, indent=4)}")
 
-        update_obj = dict_to_obj(update, self)
-
-        if handler := self.__local_handlers.get(update.get("@type")):
+        update_type = update.get("@type")
+        handler = self.__local_handlers.get(update_type)
+        queued = self.__is_queue_worker
+        if handler is not None:
+            update_obj = dict_to_obj(update, self)
             self.loop.create_task(handler(update_obj))
 
-        if not self.is_nats and self.__is_queue_worker:
-            if self.queue.full():
-                if not self.__update_queue_full:
-                    self.logger.warning(
-                        "Update queue full. Dropping updates for user handlers."
-                    )
-                    self.__update_queue_full = True
-                return
-            self.queue.put_nowait(update_obj)
-        else:
-            await self._handle_update(update_obj)
+        if queued and self.queue.full():
+            if not self.__update_queue_full:
+                self.logger.warning(
+                    "Update queue full. Dropping updates for user handlers."
+                )
+                self.__update_queue_full = True
+            return
+
+        if queued or update_type in self._current_handlers:
+            if handler is None:
+                update_obj = dict_to_obj(update, self)
+            if queued:
+                self.queue.put_nowait(update_obj)
+            else:
+                await self._handle_update(update_obj)
 
     def get_inner_object(self, update: types.TlObject):
         if isinstance(update, types.UpdateNewMessage):
