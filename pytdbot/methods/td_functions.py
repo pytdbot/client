@@ -3146,18 +3146,14 @@ class TDLibFunctions:
     async def getNewsfeed(
         self,
         *,
-        chat_folder_id: int | None = 0,
         from_position: pytdbot.types.NewsfeedPosition | None = None,
         from_read_position: bool | None = False,
         offset: int | None = 0,
         limit: int | None = 0,
     ) -> pytdbot.types.Error | pytdbot.types.Messages:
-        r"""Returns messages from the newsfeed in reverse chronological order\. The newsfeed contains messages from all channels joined by the current user, including the channels hidden from chat lists, or only from the channels in a chat folder\. Can be used only if getOption\(\"is\_newsfeed\_available\"\)\. If getOption\(\"need\_premium\_for\_newsfeed\"\), then the method can be used only by Telegram Premium users
+        r"""Returns messages from the newsfeed in reverse chronological order\. The newsfeed contains messages from the channels chosen in newsfeedSettings, including the channels hidden from chat lists\. Can be used only if getOption\(\"is\_newsfeed\_available\"\)\. If getOption\(\"need\_premium\_for\_newsfeed\"\), then the method can be used only by Telegram Premium users
 
         Parameters:
-            chat_folder_id (:class:`int`):
-                Identifier of the chat folder from whose channels messages must be returned; pass 0 to get messages from all joined channels
-
             from_position (:class:`~pytdbot.types.NewsfeedPosition`):
                 Position of the message starting from which messages must be returned; pass null to get results from the newest message\. Ignored if from\_read\_position is true
 
@@ -3177,7 +3173,6 @@ class TDLibFunctions:
         return await self.invoke(
             {
                 "@type": "getNewsfeed",
-                "chat_folder_id": chat_folder_id,
                 "from_position": from_position,
                 "from_read_position": from_read_position,
                 "offset": offset,
@@ -3186,17 +3181,11 @@ class TDLibFunctions:
         )
 
     async def readNewsfeed(
-        self,
-        *,
-        chat_folder_id: int | None = 0,
-        position: pytdbot.types.NewsfeedPosition | None = None,
+        self, *, position: pytdbot.types.NewsfeedPosition | None = None
     ) -> pytdbot.types.Error | pytdbot.types.Ok:
         r"""Marks messages in the newsfeed as read up to the specified position
 
         Parameters:
-            chat_folder_id (:class:`int`):
-                Identifier of the chat folder whose newsfeed is read; pass 0 to read the newsfeed of all joined channels
-
             position (:class:`~pytdbot.types.NewsfeedPosition`):
                 Position of the last read message in the newsfeed
 
@@ -3204,13 +3193,7 @@ class TDLibFunctions:
             :class:`~pytdbot.types.Ok`
         """
 
-        return await self.invoke(
-            {
-                "@type": "readNewsfeed",
-                "chat_folder_id": chat_folder_id,
-                "position": position,
-            }
-        )
+        return await self.invoke({"@type": "readNewsfeed", "position": position})
 
     async def getRecommendedNewsfeed(
         self, *, limit: int | None = 0, refresh: bool | None = False
@@ -3284,6 +3267,173 @@ class TDLibFunctions:
             {"@type": "setNewsfeedInterestCategories", "category_ids": category_ids}
         )
 
+    async def setNewsfeedSources(
+        self,
+        *,
+        exclude_archived_chats: bool | None = False,
+        chat_folder_ids: list[int] | None = None,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes the channels, messages from which are returned by getNewsfeed
+
+        Parameters:
+            exclude_archived_chats (:class:`bool`):
+                Pass true to exclude messages from archived channels
+
+            chat_folder_ids (list[:class:`int`]):
+                Identifiers of chat folders, messages from channels of which must be returned; pass an empty list to return messages from all joined channels
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "setNewsfeedSources",
+                "exclude_archived_chats": exclude_archived_chats,
+                "chat_folder_ids": chat_folder_ids,
+            }
+        )
+
+    async def setNewsfeedRecommendedTabSelected(
+        self, *, is_selected: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes the newsfeed tab selected by the user\. Must be called only if the user explicitly selected the tab
+
+        Parameters:
+            is_selected (:class:`bool`):
+                Pass true if the recommended newsfeed was selected; pass false if the newsfeed returned by getNewsfeed was selected
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {"@type": "setNewsfeedRecommendedTabSelected", "is_selected": is_selected}
+        )
+
+    async def setNewsfeedExpandedView(
+        self, *, use_expanded_view: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes whether messages in the newsfeed are shown in an expanded view with larger media
+
+        Parameters:
+            use_expanded_view (:class:`bool`):
+                Pass true to show messages in the expanded view
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {"@type": "setNewsfeedExpandedView", "use_expanded_view": use_expanded_view}
+        )
+
+    async def setRecommendedNewsfeedTranslationSettings(
+        self,
+        *,
+        language_code: str | None = "",
+        do_not_translate_language_codes: list[str] | None = None,
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes settings of automatic translation of messages in the recommended newsfeed
+
+        Parameters:
+            language_code (:class:`str`):
+                Language code of the language to which messages must be translated automatically; pass an empty string to disable automatic translation
+
+            do_not_translate_language_codes (list[:class:`str`]):
+                Language codes of languages, messages in which must not be translated automatically; replaces the previous list
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "setRecommendedNewsfeedTranslationSettings",
+                "language_code": language_code,
+                "do_not_translate_language_codes": do_not_translate_language_codes,
+            }
+        )
+
+    async def getNewsfeedHiddenChats(
+        self, *, query: str | None = "", offset: str | None = "", limit: int | None = 0
+    ) -> pytdbot.types.Error | pytdbot.types.NewsfeedHiddenChats:
+        r"""Returns the list of channel chats hidden from the recommended newsfeed in reverse chronological order of their hiding
+
+        Parameters:
+            query (:class:`str`):
+                Query to search for in titles and usernames of the chats; pass an empty string to return all hidden chats
+
+            offset (:class:`str`):
+                Offset of the first entry to return as received from the previous request; use empty string to get the first chunk of results
+
+            limit (:class:`int`):
+                The maximum number of chats to be returned; up to 100
+
+        Returns:
+            :class:`~pytdbot.types.NewsfeedHiddenChats`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "getNewsfeedHiddenChats",
+                "query": query,
+                "offset": offset,
+                "limit": limit,
+            }
+        )
+
+    async def setNewsfeedChatIsHidden(
+        self, *, chat_id: int | None = 0, is_hidden: bool | None = False
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Changes whether a channel chat is hidden from the recommended newsfeed, including search results\. The newsfeed returned by getNewsfeed isn't affected
+
+        Parameters:
+            chat_id (:class:`int`):
+                Chat identifier of the channel
+
+            is_hidden (:class:`bool`):
+                Pass true to hide the chat; pass false to unhide the chat\. Messages from an unhidden chat may not appear in the recommended newsfeed immediately\. There can be up to 1000 hidden chats
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "setNewsfeedChatIsHidden",
+                "chat_id": chat_id,
+                "is_hidden": is_hidden,
+            }
+        )
+
+    async def translateNewsfeedMessages(
+        self,
+        *,
+        message_full_ids: list[pytdbot.types.MessageFullId] | None = None,
+        to_language_code: str | None = "",
+    ) -> pytdbot.types.Error | pytdbot.types.FormattedTexts:
+        r"""Extracts texts or captions of the given messages from channel chats and translates them to the given language\. Returns translated texts in the same order; an empty text is returned for unavailable messages and messages without text\. Use the method to translate messages from the recommended newsfeed
+
+        Parameters:
+            message_full_ids (list[:class:`~pytdbot.types.MessageFullId`]):
+                Identifiers of the messages to translate; up to 20 messages with up to 32000 characters in total\. The messages can belong to different chats
+
+            to_language_code (:class:`str`):
+                Language code of the language to which the messages are translated\. See translateText\.to\_language\_code for the list of supported values
+
+        Returns:
+            :class:`~pytdbot.types.FormattedTexts`
+        """
+
+        return await self.invoke(
+            {
+                "@type": "translateNewsfeedMessages",
+                "message_full_ids": message_full_ids,
+                "to_language_code": to_language_code,
+            }
+        )
+
     async def setNewsfeedMessageInterest(
         self,
         *,
@@ -3325,7 +3475,6 @@ class TDLibFunctions:
         | pytdbot.types.NewsfeedActionCopyMessageLink
         | pytdbot.types.NewsfeedActionOpenLink
         | pytdbot.types.NewsfeedActionOpenMedia
-        | pytdbot.types.NewsfeedActionHideChat
         | pytdbot.types.NewsfeedActionOpenChat
         | pytdbot.types.NewsfeedActionOpenMessage
         | pytdbot.types.NewsfeedActionOpenInstantView
@@ -3354,7 +3503,7 @@ class TDLibFunctions:
                 Identifier of the channel chat
 
             message_id (:class:`int`):
-                Identifier of the message; pass 0 for newsfeedActionHideChat and newsfeedActionOpenChat if the action isn't related to a message
+                Identifier of the message; pass 0 for newsfeedActionOpenChat if the action isn't related to a message
 
             action (:class:`~pytdbot.types.NewsfeedAction`):
                 The action
@@ -5321,7 +5470,7 @@ class TDLibFunctions:
 
         Parameters:
             prompt (:class:`str`):
-                Prompt that will be used to create the message; 0\-getOption\(\"text\_composition\_style\_prompt\_length\_max\"\) characters
+                Prompt that will be used to create the message; 1\-getOption\(\"text\_composition\_style\_prompt\_length\_max\"\) characters
 
             language_code (:class:`str`):
                 Pass a language code in which the text will be created
@@ -5507,7 +5656,7 @@ class TDLibFunctions:
     async def getSpeechRecognitionModels(
         self, *, version: int | None = 0
     ) -> pytdbot.types.Error | pytdbot.types.SpeechRecognitionModels:
-        r"""Returns the newest models for on\-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection\. If the request fails or no models are returned, then built\-in models or recognizeSpeech must be used instead\. The method is supposed to be called after an application update, before the first on\-device speech recognition, and from application settings\. On\-device speech recognition can be used only if getOption\(\"can\_recognize\_speech\"\) is true
+        r"""Returns the newest models for on\-device speech recognition supported by the given version of the speech recognition library, including models for speech language and voice activity detection and for splitting of recognized text into paragraphs\. If the request fails or no models are returned, then built\-in models or recognizeSpeech must be used instead\. The method is supposed to be called after an application update, before the first on\-device speech recognition, and from application settings\. On\-device speech recognition can be used only if getOption\(\"can\_recognize\_speech\"\) is true
 
         Parameters:
             version (:class:`int`):
@@ -20810,6 +20959,23 @@ class TDLibFunctions:
         """
 
         return await self.invoke({"@type": "checkPhoneNumberCode", "code": code})
+
+    async def reportSimBindingDiagnostics(
+        self, *, events: list[pytdbot.types.SimBindingDiagnosticEvent] | None = None
+    ) -> pytdbot.types.Error | pytdbot.types.Ok:
+        r"""Reports diagnostic events for SIM card binding; for official mobile applications only
+
+        Parameters:
+            events (list[:class:`~pytdbot.types.SimBindingDiagnosticEvent`]):
+                The events to report in the order they happened; 1\-20 events
+
+        Returns:
+            :class:`~pytdbot.types.Ok`
+        """
+
+        return await self.invoke(
+            {"@type": "reportSimBindingDiagnostics", "events": events}
+        )
 
     async def getBusinessConnectedBot(
         self,

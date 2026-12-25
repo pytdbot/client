@@ -2847,6 +2847,56 @@ class FormattedText(TlObject):
         return self
 
 
+class FormattedTexts(TlObject):
+    r"""Contains a list of formatted texts
+
+    Parameters:
+        texts (list[:class:`~pytdbot.types.FormattedText`]):
+            List of formatted texts
+
+    """
+
+    def __init__(self, *, texts: list[FormattedText] | None = None) -> None:
+        self.texts = texts or []
+        r"""List of formatted texts"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["formattedTexts"]:
+        return "formattedTexts"
+
+    @classmethod
+    def getClass(self) -> Literal["FormattedTexts"]:
+        return "FormattedTexts"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "texts": self.texts}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> FormattedTexts | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("texts")
+        d["texts"] = [_decode(x, client) for x in v] if v is not None else None
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class RichMessage(TlObject):
     r"""Describes a message with rich formatting
 
@@ -25672,7 +25722,7 @@ class StarTransactionTypeBotPaidMediaSale(TlObject, StarTransactionType):
         media (list[:class:`~pytdbot.types.PaidMedia`]):
             The bought media
 
-        payload (:class:`str`):
+        payload (:class:`bytes`):
             Bot\-provided payload
 
         affiliate (:class:`~pytdbot.types.AffiliateInfo`):
@@ -25685,7 +25735,7 @@ class StarTransactionTypeBotPaidMediaSale(TlObject, StarTransactionType):
         *,
         user_id: int | None = 0,
         media: list[PaidMedia] | None = None,
-        payload: str | None = "",
+        payload: bytes | None = b"",
         affiliate: AffiliateInfo | None = None,
     ) -> None:
         self.user_id = user_id
@@ -25734,7 +25784,8 @@ class StarTransactionTypeBotPaidMediaSale(TlObject, StarTransactionType):
         d["user_id"] = v if v.__class__ is int else (0 if v is None else int(v))
         v = data.get("media")
         d["media"] = [_decode(x, client) for x in v] if v is not None else None
-        d["payload"] = data.get("payload", "")
+        v = data.get("payload")
+        d["payload"] = b64decode(v) if v.__class__ is str else (b"" if v is None else v)
         d["affiliate"] = _decode(data.get("affiliate"), client)
         d["extra_id"] = data.get("@extra")
 
@@ -30763,6 +30814,15 @@ class TonWalletStakingInfo(TlObject):
         round_close_date (:class:`int`):
             Point in time \(Unix timestamp\) when the current staking round ends
 
+        expected_daily_profit_amount (:class:`int`):
+            Expected profit from the current staking position in a day at the current rate, in the smallest units of TON Grams; \-1 if unknown
+
+        expected_monthly_profit_amount (:class:`int`):
+            Expected profit from the current staking position in 30 days at the current rate, in the smallest units of TON Grams; \-1 if unknown
+
+        total_profit_amount (:class:`int`):
+            Total profit received from staking for all time, including the current position and the pending amount, in the smallest units of TON Grams; \-1 if unknown
+
     """
 
     def __init__(
@@ -30775,6 +30835,9 @@ class TonWalletStakingInfo(TlObject):
         available_amount: int | None = 0,
         pending_amount: int | None = 0,
         round_close_date: int | None = 0,
+        expected_daily_profit_amount: int | None = 0,
+        expected_monthly_profit_amount: int | None = 0,
+        total_profit_amount: int | None = 0,
     ) -> None:
         self.is_halted = is_halted
         r"""True, if staking is temporarily halted; all staking operations are unavailable"""
@@ -30790,6 +30853,12 @@ class TonWalletStakingInfo(TlObject):
         r"""The amount that will be automatically received after the end of the current staking round, in the smallest units of TON Grams"""
         self.round_close_date = round_close_date
         r"""Point in time \(Unix timestamp\) when the current staking round ends"""
+        self.expected_daily_profit_amount = expected_daily_profit_amount
+        r"""Expected profit from the current staking position in a day at the current rate, in the smallest units of TON Grams; \-1 if unknown"""
+        self.expected_monthly_profit_amount = expected_monthly_profit_amount
+        r"""Expected profit from the current staking position in 30 days at the current rate, in the smallest units of TON Grams; \-1 if unknown"""
+        self.total_profit_amount = total_profit_amount
+        r"""Total profit received from staking for all time, including the current position and the pending amount, in the smallest units of TON Grams; \-1 if unknown"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -30815,6 +30884,9 @@ class TonWalletStakingInfo(TlObject):
             "available_amount": self.available_amount,
             "pending_amount": self.pending_amount,
             "round_close_date": self.round_close_date,
+            "expected_daily_profit_amount": self.expected_daily_profit_amount,
+            "expected_monthly_profit_amount": self.expected_monthly_profit_amount,
+            "total_profit_amount": self.total_profit_amount,
         }
 
     @classmethod
@@ -30840,6 +30912,18 @@ class TonWalletStakingInfo(TlObject):
         d["pending_amount"] = v if v.__class__ is int else (0 if v is None else int(v))
         v = data.get("round_close_date")
         d["round_close_date"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("expected_daily_profit_amount")
+        d["expected_daily_profit_amount"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("expected_monthly_profit_amount")
+        d["expected_monthly_profit_amount"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("total_profit_amount")
+        d["total_profit_amount"] = (
             v if v.__class__ is int else (0 if v is None else int(v))
         )
         d["extra_id"] = data.get("@extra")
@@ -38278,7 +38362,7 @@ class UserFullInfo(TlObject):
             User profile photo visible if the main photo is hidden by privacy settings; may be null\. If null and user\.profile\_photo is null, then the photo is empty; otherwise, it is unknown\. If non\-null and both photo and personal\_photo are null, then it is the same photo as in user\.profile\_photo and chat\.photo\. This photo isn't returned in the list of user photos
 
         community_id (:class:`int`):
-            Identifier of the community to which the chat with the bot was added; for bots only
+            Identifier of the community to which the bot was added; 0 if none
 
         block_list (:class:`~pytdbot.types.BlockList`):
             Block list to which the user is added; may be null if none
@@ -38427,7 +38511,7 @@ class UserFullInfo(TlObject):
         self.public_photo = public_photo
         r"""User profile photo visible if the main photo is hidden by privacy settings; may be null\. If null and user\.profile\_photo is null, then the photo is empty; otherwise, it is unknown\. If non\-null and both photo and personal\_photo are null, then it is the same photo as in user\.profile\_photo and chat\.photo\. This photo isn't returned in the list of user photos"""
         self.community_id = community_id
-        r"""Identifier of the community to which the chat with the bot was added; for bots only"""
+        r"""Identifier of the community to which the bot was added; 0 if none"""
         self.block_list = block_list
         r"""Block list to which the user is added; may be null if none"""
         self.can_be_called = can_be_called
@@ -46984,6 +47068,67 @@ class Message(TlObject, MessageBoundMethods):
         return self
 
 
+class MessageFullId(TlObject):
+    r"""Contains identifiers of a message and the chat to which the message belongs
+
+    Parameters:
+        chat_id (:class:`int`):
+            Chat identifier
+
+        message_id (:class:`int`):
+            Message identifier
+
+    """
+
+    def __init__(self, *, chat_id: int | None = 0, message_id: int | None = 0) -> None:
+        self.chat_id = chat_id
+        r"""Chat identifier"""
+        self.message_id = message_id
+        r"""Message identifier"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["messageFullId"]:
+        return "messageFullId"
+
+    @classmethod
+    def getClass(self) -> Literal["MessageFullId"]:
+        return "MessageFullId"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "chat_id": self.chat_id,
+            "message_id": self.message_id,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> MessageFullId | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("chat_id")
+        d["chat_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("message_id")
+        d["message_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class Messages(TlObject):
     r"""Contains a list of messages
 
@@ -48130,6 +48275,251 @@ class NewsfeedInterestCategories(TlObject):
         return self
 
 
+class NewsfeedSettings(TlObject):
+    r"""Contains settings of the newsfeed
+
+    Parameters:
+        exclude_archived_chats (:class:`bool`):
+            True, if messages from archived channels aren't included in the newsfeed returned by getNewsfeed
+
+        chat_folder_ids (list[:class:`int`]):
+            Identifiers of chat folders, messages from channels of which are included in the newsfeed returned by getNewsfeed; if empty, then messages from all joined channels are included\. Messages from channels hidden from chat lists are always included
+
+        is_recommended_newsfeed_selected (:class:`bool`):
+            True, if the recommended newsfeed was selected by the user last time; otherwise, the newsfeed returned by getNewsfeed was selected
+
+        use_expanded_view (:class:`bool`):
+            True, if messages in the newsfeed must be shown in an expanded view with larger media
+
+        recommended_newsfeed_translation_language_code (:class:`str`):
+            Language code of the language to which messages in the recommended newsfeed must be automatically translated; empty if the messages must not be translated automatically
+
+        recommended_newsfeed_do_not_translate_language_codes (list[:class:`str`]):
+            Language codes of languages, messages in which must not be translated automatically in the recommended newsfeed
+
+    """
+
+    def __init__(
+        self,
+        *,
+        exclude_archived_chats: bool | None = False,
+        chat_folder_ids: list[int] | None = None,
+        is_recommended_newsfeed_selected: bool | None = False,
+        use_expanded_view: bool | None = False,
+        recommended_newsfeed_translation_language_code: str | None = "",
+        recommended_newsfeed_do_not_translate_language_codes: list[str] | None = None,
+    ) -> None:
+        self.exclude_archived_chats = exclude_archived_chats
+        r"""True, if messages from archived channels aren't included in the newsfeed returned by getNewsfeed"""
+        self.chat_folder_ids = chat_folder_ids or []
+        r"""Identifiers of chat folders, messages from channels of which are included in the newsfeed returned by getNewsfeed; if empty, then messages from all joined channels are included\. Messages from channels hidden from chat lists are always included"""
+        self.is_recommended_newsfeed_selected = is_recommended_newsfeed_selected
+        r"""True, if the recommended newsfeed was selected by the user last time; otherwise, the newsfeed returned by getNewsfeed was selected"""
+        self.use_expanded_view = use_expanded_view
+        r"""True, if messages in the newsfeed must be shown in an expanded view with larger media"""
+        self.recommended_newsfeed_translation_language_code = (
+            recommended_newsfeed_translation_language_code
+        )
+        r"""Language code of the language to which messages in the recommended newsfeed must be automatically translated; empty if the messages must not be translated automatically"""
+        self.recommended_newsfeed_do_not_translate_language_codes = (
+            recommended_newsfeed_do_not_translate_language_codes or []
+        )
+        r"""Language codes of languages, messages in which must not be translated automatically in the recommended newsfeed"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedSettings"]:
+        return "newsfeedSettings"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedSettings"]:
+        return "NewsfeedSettings"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "exclude_archived_chats": self.exclude_archived_chats,
+            "chat_folder_ids": self.chat_folder_ids,
+            "is_recommended_newsfeed_selected": self.is_recommended_newsfeed_selected,
+            "use_expanded_view": self.use_expanded_view,
+            "recommended_newsfeed_translation_language_code": self.recommended_newsfeed_translation_language_code,
+            "recommended_newsfeed_do_not_translate_language_codes": self.recommended_newsfeed_do_not_translate_language_codes,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedSettings | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["exclude_archived_chats"] = data.get("exclude_archived_chats", False)
+        v = data.get("chat_folder_ids")
+        d["chat_folder_ids"] = (
+            [_decode(x, client) for x in v] if v is not None else None
+        )
+        d["is_recommended_newsfeed_selected"] = data.get(
+            "is_recommended_newsfeed_selected", False
+        )
+        d["use_expanded_view"] = data.get("use_expanded_view", False)
+        d["recommended_newsfeed_translation_language_code"] = data.get(
+            "recommended_newsfeed_translation_language_code", ""
+        )
+        v = data.get("recommended_newsfeed_do_not_translate_language_codes")
+        d["recommended_newsfeed_do_not_translate_language_codes"] = (
+            [_decode(x, client) for x in v] if v is not None else None
+        )
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedHiddenChat(TlObject):
+    r"""Describes a channel chat hidden from the recommended newsfeed
+
+    Parameters:
+        chat_id (:class:`int`):
+            Chat identifier of the channel
+
+        hide_date (:class:`int`):
+            Point in time \(Unix timestamp\) when the chat was hidden
+
+    """
+
+    def __init__(self, *, chat_id: int | None = 0, hide_date: int | None = 0) -> None:
+        self.chat_id = chat_id
+        r"""Chat identifier of the channel"""
+        self.hide_date = hide_date
+        r"""Point in time \(Unix timestamp\) when the chat was hidden"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedHiddenChat"]:
+        return "newsfeedHiddenChat"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedHiddenChat"]:
+        return "NewsfeedHiddenChat"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "chat_id": self.chat_id,
+            "hide_date": self.hide_date,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedHiddenChat | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("chat_id")
+        d["chat_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("hide_date")
+        d["hide_date"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class NewsfeedHiddenChats(TlObject):
+    r"""Contains a list of channel chats hidden from the recommended newsfeed
+
+    Parameters:
+        total_count (:class:`int`):
+            Approximate total number of chats found
+
+        chats (list[:class:`~pytdbot.types.NewsfeedHiddenChat`]):
+            List of the hidden chats
+
+        next_offset (:class:`str`):
+            The offset for the next request\. If empty, then there are no more results
+
+    """
+
+    def __init__(
+        self,
+        *,
+        total_count: int | None = 0,
+        chats: list[NewsfeedHiddenChat] | None = None,
+        next_offset: str | None = "",
+    ) -> None:
+        self.total_count = total_count
+        r"""Approximate total number of chats found"""
+        self.chats = chats or []
+        r"""List of the hidden chats"""
+        self.next_offset = next_offset
+        r"""The offset for the next request\. If empty, then there are no more results"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["newsfeedHiddenChats"]:
+        return "newsfeedHiddenChats"
+
+    @classmethod
+    def getClass(self) -> Literal["NewsfeedHiddenChats"]:
+        return "NewsfeedHiddenChats"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "total_count": self.total_count,
+            "chats": self.chats,
+            "next_offset": self.next_offset,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> NewsfeedHiddenChats | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("total_count")
+        d["total_count"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("chats")
+        d["chats"] = [_decode(x, client) for x in v] if v is not None else None
+        d["next_offset"] = data.get("next_offset", "")
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class NewsfeedActionShareMessage(TlObject, NewsfeedAction):
     r"""The message was shared outside of the app"""
 
@@ -48333,48 +48723,6 @@ class NewsfeedActionOpenMedia(TlObject, NewsfeedAction):
 
         d = self.__dict__
         d["file_type"] = _decode(data.get("file_type"), client)
-        d["extra_id"] = data.get("@extra")
-
-        if client is not None:
-            d["_client"] = client
-
-        return self
-
-
-class NewsfeedActionHideChat(TlObject, NewsfeedAction):
-    r"""The chat was hidden in the newsfeed"""
-
-    def __init__(self) -> None:
-        pass
-
-    def __str__(self):
-        return str(pytdbot.utils.obj_to_json(self, indent=4))
-
-    def __repr__(self):
-        return self.__str__()
-
-    @classmethod
-    def getType(self) -> Literal["newsfeedActionHideChat"]:
-        return "newsfeedActionHideChat"
-
-    @classmethod
-    def getClass(self) -> Literal["NewsfeedAction"]:
-        return "NewsfeedAction"
-
-    def to_dict(self) -> dict:
-        return {"@type": self.getType()}
-
-    @classmethod
-    def from_dict(
-        cls, data: dict, client: pytdbot.Client | None = None
-    ) -> NewsfeedActionHideChat | None:
-        if not data:
-            return None
-
-        self = cls.__new__(cls)
-
-        d = self.__dict__
-
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -73657,7 +74005,7 @@ class EncryptedPassportElement(TlObject):
         value (:class:`str`):
             Unencrypted data, phone number or email address
 
-        hash (:class:`str`):
+        hash (:class:`bytes`):
             Hash of the entire element
 
     """
@@ -73686,7 +74034,7 @@ class EncryptedPassportElement(TlObject):
         translation: list[DatedFile] | None = None,
         files: list[DatedFile] | None = None,
         value: str | None = "",
-        hash: str | None = "",
+        hash: bytes | None = b"",
     ) -> None:
         self.type = type
         r"""Type of Telegram Passport element"""
@@ -73756,7 +74104,8 @@ class EncryptedPassportElement(TlObject):
         v = data.get("files")
         d["files"] = [_decode(x, client) for x in v] if v is not None else None
         d["value"] = data.get("value", "")
-        d["hash"] = data.get("hash", "")
+        v = data.get("hash")
+        d["hash"] = b64decode(v) if v.__class__ is str else (b"" if v is None else v)
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -104134,6 +104483,9 @@ class SpeechRecognitionModels(TlObject):
         voice_activity_detection_model (:class:`~pytdbot.types.Document`):
             The file with the model for voice activity detection; may be null if none
 
+        paragraph_splitting_model (:class:`~pytdbot.types.Document`):
+            The file with the model for splitting of recognized text into paragraphs; may be null if none
+
     """
 
     def __init__(
@@ -104142,6 +104494,7 @@ class SpeechRecognitionModels(TlObject):
         models: list[SpeechRecognitionModel] | None = None,
         language_detection_model: Document | None = None,
         voice_activity_detection_model: Document | None = None,
+        paragraph_splitting_model: Document | None = None,
     ) -> None:
         self.models = models or []
         r"""The list of models for speech recognition"""
@@ -104149,6 +104502,8 @@ class SpeechRecognitionModels(TlObject):
         r"""The file with the model for speech language detection; may be null if none"""
         self.voice_activity_detection_model = voice_activity_detection_model
         r"""The file with the model for voice activity detection; may be null if none"""
+        self.paragraph_splitting_model = paragraph_splitting_model
+        r"""The file with the model for splitting of recognized text into paragraphs; may be null if none"""
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
@@ -104170,6 +104525,7 @@ class SpeechRecognitionModels(TlObject):
             "models": self.models,
             "language_detection_model": self.language_detection_model,
             "voice_activity_detection_model": self.voice_activity_detection_model,
+            "paragraph_splitting_model": self.paragraph_splitting_model,
         }
 
     @classmethod
@@ -104189,6 +104545,9 @@ class SpeechRecognitionModels(TlObject):
         )
         d["voice_activity_detection_model"] = _decode(
             data.get("voice_activity_detection_model"), client
+        )
+        d["paragraph_splitting_model"] = _decode(
+            data.get("paragraph_splitting_model"), client
         )
         d["extra_id"] = data.get("@extra")
 
@@ -128271,6 +128630,490 @@ class Sessions(TlObject):
         return self
 
 
+class SimBindingState(TlObject):
+    r"""Describes the state of binding of the SIM card with the phone number of the account to a session
+
+    Parameters:
+        is_required (:class:`bool`):
+            True, if binding of the SIM card is required for the account\. If false, then the interface for SIM card binding must not be shown
+
+        is_bound (:class:`bool`):
+            True, if the SIM card is bound to a session of the account
+
+        is_current_session_primary (:class:`bool`):
+            True, if the SIM card is bound to the current session\. Other sessions of the account follow the state of the primary session
+
+        is_weak (:class:`bool`):
+            True, if the bound SIM card couldn't be identified unambiguously or was bound using a weak proof
+
+        expiration_date (:class:`int`):
+            Point in time \(Unix timestamp\) until which the current verification of the SIM card is valid; 0 if unknown
+
+        is_restricted (:class:`bool`):
+            True, if the session can't be used until the SIM card is verified in the primary session\. Most requests will be postponed until the restriction is lifted\. The app must show a screen asking to verify the SIM card on the primary device
+
+    """
+
+    def __init__(
+        self,
+        *,
+        is_required: bool | None = False,
+        is_bound: bool | None = False,
+        is_current_session_primary: bool | None = False,
+        is_weak: bool | None = False,
+        expiration_date: int | None = 0,
+        is_restricted: bool | None = False,
+    ) -> None:
+        self.is_required = is_required
+        r"""True, if binding of the SIM card is required for the account\. If false, then the interface for SIM card binding must not be shown"""
+        self.is_bound = is_bound
+        r"""True, if the SIM card is bound to a session of the account"""
+        self.is_current_session_primary = is_current_session_primary
+        r"""True, if the SIM card is bound to the current session\. Other sessions of the account follow the state of the primary session"""
+        self.is_weak = is_weak
+        r"""True, if the bound SIM card couldn't be identified unambiguously or was bound using a weak proof"""
+        self.expiration_date = expiration_date
+        r"""Point in time \(Unix timestamp\) until which the current verification of the SIM card is valid; 0 if unknown"""
+        self.is_restricted = is_restricted
+        r"""True, if the session can't be used until the SIM card is verified in the primary session\. Most requests will be postponed until the restriction is lifted\. The app must show a screen asking to verify the SIM card on the primary device"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["simBindingState"]:
+        return "simBindingState"
+
+    @classmethod
+    def getClass(self) -> Literal["SimBindingState"]:
+        return "SimBindingState"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "is_required": self.is_required,
+            "is_bound": self.is_bound,
+            "is_current_session_primary": self.is_current_session_primary,
+            "is_weak": self.is_weak,
+            "expiration_date": self.expiration_date,
+            "is_restricted": self.is_restricted,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> SimBindingState | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["is_required"] = data.get("is_required", False)
+        d["is_bound"] = data.get("is_bound", False)
+        d["is_current_session_primary"] = data.get("is_current_session_primary", False)
+        d["is_weak"] = data.get("is_weak", False)
+        v = data.get("expiration_date")
+        d["expiration_date"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["is_restricted"] = data.get("is_restricted", False)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class SimInfo(TlObject):
+    r"""Contains information about the SIM card in the device
+
+    Parameters:
+        subscription_id (:class:`int`):
+            Identifier of the subscription of the SIM card on Android; 0 if unknown\. The identifier changes when the SIM card is replaced
+
+        is_ambiguous (:class:`bool`):
+            True, if the subscription of the SIM card couldn't be identified unambiguously, for example, because there are multiple SIM cards in the device
+
+        carrier (:class:`str`):
+            Name of the carrier of the SIM card; may be empty if unknown
+
+        ios_token (:class:`str`):
+            Token received from the system API for verification of the SIM card on iOS; may be empty if unknown
+
+    """
+
+    def __init__(
+        self,
+        *,
+        subscription_id: int | None = 0,
+        is_ambiguous: bool | None = False,
+        carrier: str | None = "",
+        ios_token: str | None = "",
+    ) -> None:
+        self.subscription_id = subscription_id
+        r"""Identifier of the subscription of the SIM card on Android; 0 if unknown\. The identifier changes when the SIM card is replaced"""
+        self.is_ambiguous = is_ambiguous
+        r"""True, if the subscription of the SIM card couldn't be identified unambiguously, for example, because there are multiple SIM cards in the device"""
+        self.carrier = carrier
+        r"""Name of the carrier of the SIM card; may be empty if unknown"""
+        self.ios_token = ios_token
+        r"""Token received from the system API for verification of the SIM card on iOS; may be empty if unknown"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["simInfo"]:
+        return "simInfo"
+
+    @classmethod
+    def getClass(self) -> Literal["SimInfo"]:
+        return "SimInfo"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "subscription_id": self.subscription_id,
+            "is_ambiguous": self.is_ambiguous,
+            "carrier": self.carrier,
+            "ios_token": self.ios_token,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> SimInfo | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("subscription_id")
+        d["subscription_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["is_ambiguous"] = data.get("is_ambiguous", False)
+        d["carrier"] = data.get("carrier", "")
+        d["ios_token"] = data.get("ios_token", "")
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class SimBindingDiagnosticSubscription(TlObject):
+    r"""Describes a subscription of a SIM card in the device for a diagnostic event
+
+    Parameters:
+        subscription_id (:class:`int`):
+            Identifier of the subscription
+
+        slot_index (:class:`int`):
+            0\-based index of the SIM card slot; 0\-7; pass \-1 if unknown
+
+        sim_state (:class:`int`):
+            State of the SIM card as returned by the system API; pass \-1 if unknown
+
+        home_mobile_network_code (:class:`str`):
+            Mobile country code and mobile network code of the home network of the SIM card; 5\-6 digits; pass an empty string if unknown
+
+    """
+
+    def __init__(
+        self,
+        *,
+        subscription_id: int | None = 0,
+        slot_index: int | None = 0,
+        sim_state: int | None = 0,
+        home_mobile_network_code: str | None = "",
+    ) -> None:
+        self.subscription_id = subscription_id
+        r"""Identifier of the subscription"""
+        self.slot_index = slot_index
+        r"""0\-based index of the SIM card slot; 0\-7; pass \-1 if unknown"""
+        self.sim_state = sim_state
+        r"""State of the SIM card as returned by the system API; pass \-1 if unknown"""
+        self.home_mobile_network_code = home_mobile_network_code
+        r"""Mobile country code and mobile network code of the home network of the SIM card; 5\-6 digits; pass an empty string if unknown"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["simBindingDiagnosticSubscription"]:
+        return "simBindingDiagnosticSubscription"
+
+    @classmethod
+    def getClass(self) -> Literal["SimBindingDiagnosticSubscription"]:
+        return "SimBindingDiagnosticSubscription"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "subscription_id": self.subscription_id,
+            "slot_index": self.slot_index,
+            "sim_state": self.sim_state,
+            "home_mobile_network_code": self.home_mobile_network_code,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> SimBindingDiagnosticSubscription | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        v = data.get("subscription_id")
+        d["subscription_id"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("slot_index")
+        d["slot_index"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("sim_state")
+        d["sim_state"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["home_mobile_network_code"] = data.get("home_mobile_network_code", "")
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class SimBindingDiagnosticEvent(TlObject):
+    r"""Describes a diagnostic event for SIM card binding
+
+    Parameters:
+        id (:class:`str`):
+            Unique identifier of the event; exactly 16 lowercase hexadecimal characters\. The identifier must be kept the same when the event is sent again
+
+        correlation_id (:class:`str`):
+            Identifier of a group of related events in the same format as the identifier of the event; pass an empty string if none
+
+        trigger (:class:`str`):
+            Reason for the event; one of \"foreground\", \"resume\", \"subscription\_changed\", \"background\", \"bind\", \"recovery\", \"login\", \"logout\"
+
+        network_type (:class:`str`):
+            Type of the network used by the device; one of \"wifi\", \"cellular\", \"offline\", \"other\"
+
+        date (:class:`int`):
+            Point in time \(Unix timestamp\) when the event happened according to the device clock
+
+        subscriptions (list[:class:`~pytdbot.types.SimBindingDiagnosticSubscription`]):
+            Current subscriptions of SIM cards in the device; up to 8\. Pass an empty list if unknown
+
+        active_subscription_count (:class:`int`):
+            Number of active subscriptions of SIM cards in the device; 0\-8; pass \-1 if unknown\. Must be non\-negative if subscriptions are unknown
+
+        background_duration (:class:`int`):
+            The duration of the application being in the background, in seconds; 0\-31536000; pass \-1 if unknown
+
+        check_duration (:class:`int`):
+            The duration of the check of the SIM card in the device, in milliseconds; 0\-3600000; pass \-1 if unknown
+
+        reason (:class:`str`):
+            Result of the check of the SIM card; one of \"bound\_ready\", \"bound\_missing\", \"different\_subscription\", \"no\_subscription\", \"permission\_missing\", \"cached\_server\_state\", \"api\_error\", \"other\"; pass an empty string if unknown
+
+        interface_event (:class:`str`):
+            Event in the application interface; one of \"main\_shown\", \"verify\_shown\", \"cleared\_auto\", \"cleared\_tap\", \"stuck\"; pass an empty string if unknown
+
+        local_bound_subscription_id (:class:`int`):
+            Identifier of the subscription of the SIM card bound to the session as known to the application; 0 if unknown
+
+        code_entry_type (:class:`str`):
+            Type of entering of the code for SIM card binding; one of \"auto\", \"manual\", \"none\"; pass an empty string if unknown
+
+        sms_retriever_result (:class:`str`):
+            Result of SMS Retriever API usage; one of \"received\", \"timeout\", \"not\_started\", \"error\"; pass an empty string if unknown
+
+        sms_retriever_error (:class:`str`):
+            Status of an SMS Retriever API error; up to 32 characters; pass an empty string if unknown
+
+        cached_state_age (:class:`int`):
+            Age of the state of SIM card binding cached by the application, in seconds; 0\-31536000; pass \-1 if unknown
+
+        last_server_outcome (:class:`str`):
+            Result of the last request to the server; one of \"ok\", \"restricted\", or \"error:<CODE\>\"; up to 40 characters; pass an empty string if unknown
+
+        is_sim_present (:class:`bool`):
+            True, if the SIM card was present in the device according to the check
+
+        is_sim_changed (:class:`bool`):
+            True, if the SIM card was changed according to the check
+
+        sim_info (:class:`~pytdbot.types.SimInfo`):
+            Information about the SIM card in the device; pass null if unknown\. The field ios\_token must be empty
+
+    """
+
+    def __init__(
+        self,
+        *,
+        id: str | None = "",
+        correlation_id: str | None = "",
+        trigger: str | None = "",
+        network_type: str | None = "",
+        date: int | None = 0,
+        subscriptions: list[SimBindingDiagnosticSubscription] | None = None,
+        active_subscription_count: int | None = 0,
+        background_duration: int | None = 0,
+        check_duration: int | None = 0,
+        reason: str | None = "",
+        interface_event: str | None = "",
+        local_bound_subscription_id: int | None = 0,
+        code_entry_type: str | None = "",
+        sms_retriever_result: str | None = "",
+        sms_retriever_error: str | None = "",
+        cached_state_age: int | None = 0,
+        last_server_outcome: str | None = "",
+        is_sim_present: bool | None = False,
+        is_sim_changed: bool | None = False,
+        sim_info: SimInfo | None = None,
+    ) -> None:
+        self.id = id
+        r"""Unique identifier of the event; exactly 16 lowercase hexadecimal characters\. The identifier must be kept the same when the event is sent again"""
+        self.correlation_id = correlation_id
+        r"""Identifier of a group of related events in the same format as the identifier of the event; pass an empty string if none"""
+        self.trigger = trigger
+        r"""Reason for the event; one of \"foreground\", \"resume\", \"subscription\_changed\", \"background\", \"bind\", \"recovery\", \"login\", \"logout\""""
+        self.network_type = network_type
+        r"""Type of the network used by the device; one of \"wifi\", \"cellular\", \"offline\", \"other\""""
+        self.date = date
+        r"""Point in time \(Unix timestamp\) when the event happened according to the device clock"""
+        self.subscriptions = subscriptions or []
+        r"""Current subscriptions of SIM cards in the device; up to 8\. Pass an empty list if unknown"""
+        self.active_subscription_count = active_subscription_count
+        r"""Number of active subscriptions of SIM cards in the device; 0\-8; pass \-1 if unknown\. Must be non\-negative if subscriptions are unknown"""
+        self.background_duration = background_duration
+        r"""The duration of the application being in the background, in seconds; 0\-31536000; pass \-1 if unknown"""
+        self.check_duration = check_duration
+        r"""The duration of the check of the SIM card in the device, in milliseconds; 0\-3600000; pass \-1 if unknown"""
+        self.reason = reason
+        r"""Result of the check of the SIM card; one of \"bound\_ready\", \"bound\_missing\", \"different\_subscription\", \"no\_subscription\", \"permission\_missing\", \"cached\_server\_state\", \"api\_error\", \"other\"; pass an empty string if unknown"""
+        self.interface_event = interface_event
+        r"""Event in the application interface; one of \"main\_shown\", \"verify\_shown\", \"cleared\_auto\", \"cleared\_tap\", \"stuck\"; pass an empty string if unknown"""
+        self.local_bound_subscription_id = local_bound_subscription_id
+        r"""Identifier of the subscription of the SIM card bound to the session as known to the application; 0 if unknown"""
+        self.code_entry_type = code_entry_type
+        r"""Type of entering of the code for SIM card binding; one of \"auto\", \"manual\", \"none\"; pass an empty string if unknown"""
+        self.sms_retriever_result = sms_retriever_result
+        r"""Result of SMS Retriever API usage; one of \"received\", \"timeout\", \"not\_started\", \"error\"; pass an empty string if unknown"""
+        self.sms_retriever_error = sms_retriever_error
+        r"""Status of an SMS Retriever API error; up to 32 characters; pass an empty string if unknown"""
+        self.cached_state_age = cached_state_age
+        r"""Age of the state of SIM card binding cached by the application, in seconds; 0\-31536000; pass \-1 if unknown"""
+        self.last_server_outcome = last_server_outcome
+        r"""Result of the last request to the server; one of \"ok\", \"restricted\", or \"error:<CODE\>\"; up to 40 characters; pass an empty string if unknown"""
+        self.is_sim_present = is_sim_present
+        r"""True, if the SIM card was present in the device according to the check"""
+        self.is_sim_changed = is_sim_changed
+        r"""True, if the SIM card was changed according to the check"""
+        self.sim_info = sim_info
+        r"""Information about the SIM card in the device; pass null if unknown\. The field ios\_token must be empty"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["simBindingDiagnosticEvent"]:
+        return "simBindingDiagnosticEvent"
+
+    @classmethod
+    def getClass(self) -> Literal["SimBindingDiagnosticEvent"]:
+        return "SimBindingDiagnosticEvent"
+
+    def to_dict(self) -> dict:
+        return {
+            "@type": self.getType(),
+            "id": self.id,
+            "correlation_id": self.correlation_id,
+            "trigger": self.trigger,
+            "network_type": self.network_type,
+            "date": self.date,
+            "subscriptions": self.subscriptions,
+            "active_subscription_count": self.active_subscription_count,
+            "background_duration": self.background_duration,
+            "check_duration": self.check_duration,
+            "reason": self.reason,
+            "interface_event": self.interface_event,
+            "local_bound_subscription_id": self.local_bound_subscription_id,
+            "code_entry_type": self.code_entry_type,
+            "sms_retriever_result": self.sms_retriever_result,
+            "sms_retriever_error": self.sms_retriever_error,
+            "cached_state_age": self.cached_state_age,
+            "last_server_outcome": self.last_server_outcome,
+            "is_sim_present": self.is_sim_present,
+            "is_sim_changed": self.is_sim_changed,
+            "sim_info": self.sim_info,
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> SimBindingDiagnosticEvent | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["id"] = data.get("id", "")
+        d["correlation_id"] = data.get("correlation_id", "")
+        d["trigger"] = data.get("trigger", "")
+        d["network_type"] = data.get("network_type", "")
+        v = data.get("date")
+        d["date"] = v if v.__class__ is int else (0 if v is None else int(v))
+        v = data.get("subscriptions")
+        d["subscriptions"] = [_decode(x, client) for x in v] if v is not None else None
+        v = data.get("active_subscription_count")
+        d["active_subscription_count"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("background_duration")
+        d["background_duration"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        v = data.get("check_duration")
+        d["check_duration"] = v if v.__class__ is int else (0 if v is None else int(v))
+        d["reason"] = data.get("reason", "")
+        d["interface_event"] = data.get("interface_event", "")
+        v = data.get("local_bound_subscription_id")
+        d["local_bound_subscription_id"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        d["code_entry_type"] = data.get("code_entry_type", "")
+        d["sms_retriever_result"] = data.get("sms_retriever_result", "")
+        d["sms_retriever_error"] = data.get("sms_retriever_error", "")
+        v = data.get("cached_state_age")
+        d["cached_state_age"] = (
+            v if v.__class__ is int else (0 if v is None else int(v))
+        )
+        d["last_server_outcome"] = data.get("last_server_outcome", "")
+        d["is_sim_present"] = data.get("is_sim_present", False)
+        d["is_sim_changed"] = data.get("is_sim_changed", False)
+        d["sim_info"] = _decode(data.get("sim_info"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class UnconfirmedSession(TlObject):
     r"""Contains information about an unconfirmed session
 
@@ -147817,22 +148660,12 @@ class UpdateNewsfeedReadPosition(TlObject, Update):
     r"""The position of the last read message in the newsfeed has changed
 
     Parameters:
-        chat_folder_id (:class:`int`):
-            Identifier of the chat folder to which the newsfeed belongs; 0 for the newsfeed of all joined channels
-
         read_position (:class:`~pytdbot.types.NewsfeedPosition`):
             The new position of the last read message
 
     """
 
-    def __init__(
-        self,
-        *,
-        chat_folder_id: int | None = 0,
-        read_position: NewsfeedPosition | None = None,
-    ) -> None:
-        self.chat_folder_id = chat_folder_id
-        r"""Identifier of the chat folder to which the newsfeed belongs; 0 for the newsfeed of all joined channels"""
+    def __init__(self, *, read_position: NewsfeedPosition | None = None) -> None:
         self.read_position = read_position
         r"""The new position of the last read message"""
 
@@ -147851,11 +148684,7 @@ class UpdateNewsfeedReadPosition(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        return {
-            "@type": self.getType(),
-            "chat_folder_id": self.chat_folder_id,
-            "read_position": self.read_position,
-        }
+        return {"@type": self.getType(), "read_position": self.read_position}
 
     @classmethod
     def from_dict(
@@ -147867,9 +148696,56 @@ class UpdateNewsfeedReadPosition(TlObject, Update):
         self = cls.__new__(cls)
 
         d = self.__dict__
-        v = data.get("chat_folder_id")
-        d["chat_folder_id"] = v if v.__class__ is int else (0 if v is None else int(v))
         d["read_position"] = _decode(data.get("read_position"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
+class UpdateNewsfeedSettings(TlObject, Update):
+    r"""Settings of the newsfeed have changed
+
+    Parameters:
+        settings (:class:`~pytdbot.types.NewsfeedSettings`):
+            The new settings
+
+    """
+
+    def __init__(self, *, settings: NewsfeedSettings | None = None) -> None:
+        self.settings = settings
+        r"""The new settings"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["updateNewsfeedSettings"]:
+        return "updateNewsfeedSettings"
+
+    @classmethod
+    def getClass(self) -> Literal["Update"]:
+        return "Update"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "settings": self.settings}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> UpdateNewsfeedSettings | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["settings"] = _decode(data.get("settings"), client)
         d["extra_id"] = data.get("@extra")
 
         if client is not None:
@@ -153951,6 +154827,55 @@ class UpdateUnconfirmedSession(TlObject, Update):
         return self
 
 
+class UpdateSimBindingState(TlObject, Update):
+    r"""The state of binding of the SIM card to a session has changed
+
+    Parameters:
+        state (:class:`~pytdbot.types.SimBindingState`):
+            The new state
+
+    """
+
+    def __init__(self, *, state: SimBindingState | None = None) -> None:
+        self.state = state
+        r"""The new state"""
+
+    def __str__(self):
+        return str(pytdbot.utils.obj_to_json(self, indent=4))
+
+    def __repr__(self):
+        return self.__str__()
+
+    @classmethod
+    def getType(self) -> Literal["updateSimBindingState"]:
+        return "updateSimBindingState"
+
+    @classmethod
+    def getClass(self) -> Literal["Update"]:
+        return "Update"
+
+    def to_dict(self) -> dict:
+        return {"@type": self.getType(), "state": self.state}
+
+    @classmethod
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> UpdateSimBindingState | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+
+        d = self.__dict__
+        d["state"] = _decode(data.get("state"), client)
+        d["extra_id"] = data.get("@extra")
+
+        if client is not None:
+            d["_client"] = client
+
+        return self
+
+
 class UpdateAttachmentMenuBots(TlObject, Update):
     r"""The list of bots added to the attachment or side menu has changed
 
@@ -156884,7 +157809,7 @@ class UpdateNewShippingQuery(TlObject, Update):
         sender_user_id (:class:`int`):
             Identifier of the user who sent the query
 
-        invoice_payload (:class:`str`):
+        invoice_payload (:class:`bytes`):
             Invoice payload
 
         shipping_address (:class:`~pytdbot.types.Address`):
@@ -156897,7 +157822,7 @@ class UpdateNewShippingQuery(TlObject, Update):
         *,
         id: int | None = 0,
         sender_user_id: int | None = 0,
-        invoice_payload: str | None = "",
+        invoice_payload: bytes | None = b"",
         shipping_address: Address | None = None,
     ) -> None:
         self.id = id
@@ -156946,7 +157871,10 @@ class UpdateNewShippingQuery(TlObject, Update):
         d["id"] = v if v.__class__ is int else (0 if v is None else int(v))
         v = data.get("sender_user_id")
         d["sender_user_id"] = v if v.__class__ is int else (0 if v is None else int(v))
-        d["invoice_payload"] = data.get("invoice_payload", "")
+        v = data.get("invoice_payload")
+        d["invoice_payload"] = (
+            b64decode(v) if v.__class__ is str else (b"" if v is None else v)
+        )
         d["shipping_address"] = _decode(data.get("shipping_address"), client)
         d["extra_id"] = data.get("@extra")
 
