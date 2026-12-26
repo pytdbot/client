@@ -109,6 +109,6 @@ async def start(client: Client, message: types.Message):
 - Use [`on_command`](commands.md) for commands. It finds the handler at once, while filters are tried one after the other.
 - Install a faster JSON library: `pip install orjson`. Pytdbot uses `orjson`, then `ujson`, then Python's own.
 - Send media by [remote id](media.md#where-the-file-comes-from) instead of uploading it again.
-- When one process is not enough, use a [TDLib Server](tdlib-server.md).
+- When one process is not enough, scale the bot over many workers with a [TDLib Server](tdlib-server.md).
 
 Next: [Deployment](deployment.md).

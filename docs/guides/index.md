@@ -44,7 +44,7 @@ Each guide covers one job and can be read on its own. If you are new, read [Hand
 | [Performance](performance.md) | Choose workers and keep handlers from blocking each other. |
 | [Deployment](deployment.md) | Run on a server with systemd or Docker. |
 | [Multiple clients](multiple-clients.md) | Run several bots or accounts in one program. |
-| [TDLib Server](tdlib-server.md) | Spread one bot over several processes or machines. |
+| [TDLib Server](tdlib-server.md) | Scale one bot horizontally with many workers. |
 
 ## Help
 

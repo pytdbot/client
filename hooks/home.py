@@ -55,7 +55,7 @@ BOARD = (
     (("Something for my own account", "getting-started/user-accounts/"),),
     (
         ("Many bots in one process", "guides/multiple-clients/"),
-        ("Bots on many machines", "guides/tdlib-server/"),
+        ("One bot, many workers", "guides/tdlib-server/"),
     ),
     (("I have a Bot API bot already", "guides/bot-api/"),),
 )

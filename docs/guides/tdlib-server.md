@@ -1,12 +1,12 @@
 ---
-description: Run TDLib as a server and spread the updates of one bot over several Pytdbot processes.
+description: Scale one bot horizontally. TDLib runs as a server and shares the bot's updates between many workers.
 ---
 
 # TDLib Server
 
-A normal client contains TDLib, so one process does everything. With [TDLib Server](https://github.com/pytdbot/tdlib-server), TDLib runs as a separate program and any number of Pytdbot processes connect to it through [NATS](https://nats.io), a message broker.
+A normal client contains TDLib, so one process does everything. [TDLib Server](https://github.com/pytdbot/tdlib-server) scales one bot horizontally: TDLib runs once, as a separate program, and shares the bot's updates between as many workers as you start. A worker here is a Pytdbot process with your handlers. It connects through [NATS](https://nats.io), a message broker, from the same machine or another one.
 
-Use it when one process is not enough, or when you want to restart your code while TDLib stays connected. For most bots, [more workers](performance.md) are enough.
+Use it when one process is not enough, or when you want to restart your code while TDLib stays connected. For most bots, one process with a higher [`workers`](performance.md) setting is enough.
 
 ```text
 Telegram ── TDLib Server ── NATS ──┬── worker 1
@@ -59,20 +59,21 @@ async def echo(client: Client, message: types.Message):
 asyncio.run(client.run())
 ```
 
-Handlers do not change. Start the same program as often as you like, and each update goes to one of the processes.
+Handlers do not change. Start the same program once for each worker you want. NATS gives each new message, button press and so on to one of them, so no two workers answer the same message. To scale up, start another one.
 
 ## What is different
 
 - TDLib's settings, such as `files_directory` and `options`, are in the server's `config.ini`.
+- What a worker keeps in memory is its own, and the next message of a user may go to another worker. Keep shared data in a database.
 - `workers` and `queue_size` are not used. Every update starts at once, as with `workers=None`.
 - Files are on the server's machine. `InputFileLocal` and the path of a download refer to it.
-- `stop()` disconnects this process. The server and the other processes go on.
+- `stop()` disconnects this worker. The server and the other workers go on.
 - If NATS goes away, Pytdbot reconnects for as long as it takes.
 
 | Setting | What it is |
 | --- | --- |
 | `nats_url` | The address of NATS. |
-| `instance_id` | A name for this process, shown in NATS. Random by default. |
+| `instance_id` | A name for this worker, shown in NATS. Random by default. |
 | `no_updates` | `True` for a process that only sends requests, such as a website. |
 
 `await client.getServerStats()` returns numbers about the server.

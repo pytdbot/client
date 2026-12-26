@@ -27,7 +27,7 @@ Pytdbot is an asynchronous [**TDLib**](https://github.com/tdlib/td) wrapper for 
 - **Typed**: your editor knows every argument, field and result.
 - **Large files**: send and receive files of up to 2000 MB.
 - **Plugins**: split a large bot into files that are loaded by themselves.
-- **Scalable**: run many clients in one process, or one bot on many machines with [TDLib Server](https://github.com/pytdbot/tdlib-server).
+- **Scalable**: scale one bot horizontally over many workers with [TDLib Server](https://github.com/pytdbot/tdlib-server).
 
 ### Installation
 
