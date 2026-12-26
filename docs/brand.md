@@ -4,7 +4,7 @@ description: The Pytdbot logo, its colours and typefaces, and files to download.
 
 # Brand
 
-The mark is a chat bubble that looks back at you. It is the head of the bot, and the `P` of Pytdbot.
+The mark is a chat bubble that looks back at you. It is the head of the bot, and the `P` of Pytdbot. The `y` is a snake, for Python.
 
 ## Logo
 

@@ -1,5 +1,6 @@
 {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const intro = document.documentElement.classList.contains("hello");
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const make = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -21,63 +22,6 @@
     );
     observer.observe(element);
   };
-
-  // The logo: typing dots become the eyes of a bot, then the name comes out of it
-
-  const logo = document.querySelector(".top .wordmark");
-  let introduced = false;
-  try {
-    introduced = sessionStorage.getItem("introduced");
-    sessionStorage.setItem("introduced", "1");
-  } catch {}
-
-  if (logo && document.documentElement.classList.contains("on-home") && !still.matches && !introduced) {
-    const svg = "http://www.w3.org/2000/svg";
-    const eyes = logo.querySelector(".eyes");
-    const letters = [...logo.querySelectorAll(".letters path")];
-    const dots = [40, 68, 96].map((x) => {
-      const dot = document.createElementNS(svg, "circle");
-      dot.setAttribute("cx", x);
-      dot.setAttribute("cy", 68);
-      dot.setAttribute("r", 10);
-      logo.querySelector(".head").append(dot);
-      return dot;
-    });
-    const spring = getComputedStyle(document.documentElement).getPropertyValue("--spring").trim();
-    const ease = CSS.supports("transition-timing-function", spring) ? spring : "ease-out";
-    const typing = 1100;
-
-    eyes.style.opacity = 0;
-    dots.forEach((dot, index) => {
-      dot.style.fill = "var(--night)";
-      dot.animate(
-        [{ transform: "none" }, { transform: "translateY(-22px)", offset: 0.3 }, { transform: "none", offset: 0.6 }, { transform: "none" }],
-        { duration: 550, iterations: 2, delay: index * 90, easing: "ease-in-out" },
-      );
-    });
-    letters.forEach((letter, index) =>
-      letter.animate(
-        [{ transform: `translateX(${-150 - index * 70}px)`, opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "none", opacity: 1 }],
-        { duration: 700, delay: typing + 260 + index * 55, easing: ease, fill: "backwards" },
-      ),
-    );
-    setTimeout(async () => {
-      const goals = [12, 24];
-      await Promise.all(
-        dots.map((dot, index) => {
-          const to = index < 2 ? `translate(${goals[index]}px, -2px) scale(0.75, 1.7)` : "scale(0)";
-          return dot.animate([{ transform: "none" }, { transform: to }], { duration: 260, easing: "ease-in", fill: "forwards" }).finished;
-        }),
-      );
-      for (const dot of dots) dot.remove();
-      eyes.style.opacity = "";
-      eyes.animate([{ transform: "scaleY(1)" }, { transform: "scaleY(1.2)" }, { transform: "none" }], { duration: 240 });
-    }, typing + 120);
-    for (const dot of dots) {
-      dot.style.transformBox = "fill-box";
-      dot.style.transformOrigin = "center";
-    }
-  }
 
   // The bot looks at the pointer, and at the chat when something happens in it
 
@@ -343,7 +287,7 @@
     whenSeen(stage, () => {
       if (started) return;
       started = true;
-      setTimeout(() => open(name), introduced || still.matches ? 200 : 1500);
+      setTimeout(() => open(name), intro && !still.matches ? 1500 : 200);
     }, 0.15);
   }
 

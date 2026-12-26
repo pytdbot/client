@@ -16,6 +16,17 @@
   <link rel="preload" href="{{ 'fonts/readex-pro.woff2'|url }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ 'css/theme.css'|url }}">
   {% if home %}<link rel="stylesheet" href="{{ 'css/home.css'|url }}">{% endif %}
+  <script>
+    // Show the intro of the logo when the site is opened or refreshed, not on every click inside it
+    {
+      const { type } = performance.getEntriesByType("navigation")[0] ?? {};
+      const { classList } = document.documentElement;
+      if (type === "reload" || (type === "navigate" && !document.referrer.startsWith(location.origin + "/"))) {
+        classList.add("hello");
+        setTimeout(() => classList.remove("hello"), 4000);
+      }
+    }
+  </script>
   <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
   <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
 </head>

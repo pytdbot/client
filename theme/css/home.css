@@ -10,6 +10,7 @@
 .on-home .search-open kbd { border-color: currentColor; background: none; opacity: 0.7; }
 .on-home .top .wordmark .letters { fill: currentColor; }
 .on-home .top .wordmark .head { fill: #fff; }
+.on-home .top .wordmark .tongue { stroke: #fff; }
 .on-home :focus-visible { outline-color: currentColor; }
 
 .home h1, .home h2 { font-weight: 700; letter-spacing: -0.045em; }

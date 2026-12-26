@@ -103,6 +103,8 @@ h1, h2, h3 { font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; text-
 .wordmark .letters { fill: var(--ink); }
 .wordmark .head { fill: var(--sky); }
 .wordmark .eyes { fill: var(--night); }
+.wordmark .dots { fill: var(--night); }
+.wordmark .tongue { fill: none; stroke: var(--sky); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 
 .top-links { display: flex; gap: 0.25rem; margin-right: auto; }
 
@@ -445,10 +447,36 @@ body:has(dialog[open]) { overflow: hidden; }
   @keyframes slide { from { transform: translateX(100%); } }
   @keyframes fade { from { opacity: 0; } }
 
-  /* The bot in the logo blinks when it is pointed at. */
+  /* The bot in the logo blinks when it is pointed at, and the snake flicks its tongue. */
   .wordmark .eyes { transform-box: fill-box; transform-origin: center; }
   .logo:hover .eyes { animation: blink 500ms; }
+  .wordmark .tongue { transform-box: fill-box; transform-origin: right; }
+  .logo:hover .tongue { animation: flick 700ms; }
   @keyframes blink { 40%, 60% { transform: scaleY(0.1); } }
+  @keyframes flick { 25%, 75% { transform: scaleX(0.1); } 50% { transform: none; } }
+
+  /* The intro of the logo: the bot types, looks up, and the snake slithers out with the rest of the name. */
+  .wordmark :is(.dots circle, .letters path) { transform-box: fill-box; transform-origin: center bottom; }
+  .hello .wordmark .head { transform-origin: 0 204px; animation: pop 420ms var(--spring) backwards; }
+  .hello .wordmark .dots { animation: typing 900ms 250ms; }
+  .hello .wordmark .dots circle { animation: hop 400ms 280ms ease-in-out 2; }
+  .hello .wordmark .dots circle:nth-child(2) { animation-delay: 360ms; }
+  .hello .wordmark .dots circle:nth-child(3) { animation-delay: 440ms; }
+  .hello .wordmark .eyes { animation: look 260ms 1150ms var(--spring) backwards, blink 400ms 3100ms; }
+  .hello .wordmark mask path { stroke-dasharray: 1; animation: slither 420ms 1300ms ease-in backwards; }
+  .hello .wordmark mask path + path { animation: slither 800ms 1600ms ease-in-out backwards; }
+  .hello .wordmark .tongue { animation: taste 900ms 2300ms backwards; }
+  .hello .wordmark .letters path + path { animation: pop 460ms calc(1500ms + var(--n, 0) * 80ms) var(--spring) backwards; }
+  .letters path:nth-child(3) { --n: 1; }
+  .letters path:nth-child(4) { --n: 2; }
+  .letters path:nth-child(5) { --n: 3; }
+  .letters path:nth-child(6) { --n: 4; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.3); } 40% { opacity: 1; } }
+  @keyframes typing { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
+  @keyframes hop { 40% { transform: translateY(-22px); } }
+  @keyframes look { from { opacity: 0; transform: scaleY(0.1); } }
+  @keyframes slither { from { stroke-dashoffset: 1; } }
+  @keyframes taste { from { transform: scaleX(0); } 25%, 65% { transform: none; } 45% { transform: scaleX(0.1); } }
 }
 
 @media (prefers-reduced-motion: reduce) {
