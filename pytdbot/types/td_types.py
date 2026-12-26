@@ -15,25 +15,32 @@ from .bound_methods import (
     MessageSenderBoundMethods,
     WidgetQueryBoundMethods,
 )
+from .bound_methods.instance_dict import HasDict, get_dict
 
 if TYPE_CHECKING:
     from typing import Self
 
 
-class TlObject:
+class TlObject(HasDict):
     """Base class for TL Objects
 
     Objects created by ``from_dict`` keep the received data and decode each field the first time it is read.
+    Reading ``__dict__`` decodes all of them, so it always has every field.
     """
 
     _fields: dict = {}
 
     if not TYPE_CHECKING:  # type checkers know the fields from __init__
 
+        @property
+        def __dict__(self):
+            self._decode_fields()
+            return get_dict(self)
+
         def __getattr__(self, name):
             # Python calls this only after the normal lookup fails, so decoded
             # fields and objects created by __init__ never reach it.
-            d = self.__dict__
+            d = get_dict(self)
             if "_raw" in d:
                 if name in self._fields:
                     key, default, decoder = self._fields[name]
@@ -55,7 +62,7 @@ class TlObject:
             return object.__getattribute__(self, name)
 
     def _decode_fields(self):
-        d = self.__dict__
+        d = get_dict(self)
         raw = d.get("_raw")
         if raw is None:
             return
@@ -65,7 +72,7 @@ class TlObject:
         for name, (key, default, decoder) in self._fields.items():
             if name not in d:
                 value = get(key, default)
-                if decoder is not None:
+                if decoder is not None and value.__class__ is not int:
                     value = default if value is None else decoder(value, client)
                 d[name] = value
         if "extra_id" not in d:
@@ -76,13 +83,11 @@ class TlObject:
         if item == "@type":
             return self.getType()
 
-        if item not in self.__dict__ and (item in self._fields or item == "extra_id"):
-            return getattr(self, item)
-
-        return self.__dict__[item]
+        d = get_dict(self)
+        return d[item] if item in d else self.__dict__[item]
 
     def __setitem__(self, item, value):
-        self.__dict__[item] = value
+        get_dict(self)[item] = value
 
     def __bool__(self) -> Literal[True]:  # only Error is false
         return True
@@ -115,7 +120,7 @@ class TlObject:
             return None
 
         self = cls.__new__(cls)
-        d = self.__dict__
+        d = get_dict(self)
         d["_raw"] = data
         if client is not None:
             d["_client"] = client
@@ -1586,7 +1591,7 @@ class Error(TlObject):
         return "Error"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "code": self.code, "message": self.message}
 
@@ -1614,7 +1619,7 @@ class Ok(TlObject):
         return "Ok"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -1649,7 +1654,7 @@ class AuthenticationCodeTypeTelegramMessage(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "length": self.length}
 
@@ -1684,7 +1689,7 @@ class AuthenticationCodeTypeSms(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "length": self.length}
 
@@ -1719,7 +1724,7 @@ class AuthenticationCodeTypeSmsWord(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "first_letter": self.first_letter}
 
@@ -1754,7 +1759,7 @@ class AuthenticationCodeTypeSmsPhrase(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "first_word": self.first_word}
 
@@ -1789,7 +1794,7 @@ class AuthenticationCodeTypeCall(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "length": self.length}
 
@@ -1824,7 +1829,7 @@ class AuthenticationCodeTypeFlashCall(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "pattern": self.pattern}
 
@@ -1866,7 +1871,7 @@ class AuthenticationCodeTypeMissedCall(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -1913,7 +1918,7 @@ class AuthenticationCodeTypeFragment(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url, "length": self.length}
 
@@ -1960,7 +1965,7 @@ class AuthenticationCodeTypeFirebaseAndroid(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2022,7 +2027,7 @@ class AuthenticationCodeTypeFirebaseIos(TlObject, AuthenticationCodeType):
         return "AuthenticationCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2108,7 +2113,7 @@ class AuthenticationCodeInfo(TlObject):
         return "AuthenticationCodeInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2161,7 +2166,7 @@ class EmailAddressAuthenticationCodeInfo(TlObject):
         return "EmailAddressAuthenticationCodeInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2203,7 +2208,7 @@ class EmailAddressAuthenticationCode(TlObject, EmailAddressAuthentication):
         return "EmailAddressAuthentication"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "code": self.code}
 
@@ -2238,7 +2243,7 @@ class EmailAddressAuthenticationAppleId(TlObject, EmailAddressAuthentication):
         return "EmailAddressAuthentication"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token}
 
@@ -2273,7 +2278,7 @@ class EmailAddressAuthenticationGoogleId(TlObject, EmailAddressAuthentication):
         return "EmailAddressAuthentication"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token}
 
@@ -2308,7 +2313,7 @@ class EmailAddressResetStateAvailable(TlObject, EmailAddressResetState):
         return "EmailAddressResetState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "wait_period": self.wait_period}
 
@@ -2343,7 +2348,7 @@ class EmailAddressResetStatePending(TlObject, EmailAddressResetState):
         return "EmailAddressResetState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "reset_in": self.reset_in}
 
@@ -2418,7 +2423,7 @@ class TextEntity(TlObject):
         return "TextEntity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2462,7 +2467,7 @@ class TextEntities(TlObject):
         return "TextEntities"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "entities": self.entities}
 
@@ -2502,7 +2507,7 @@ class TextRange(TlObject):
         return "TextRange"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "offset": self.offset, "length": self.length}
 
@@ -2540,7 +2545,7 @@ class TextRanges(TlObject):
         return "TextRanges"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "ranges": self.ranges}
 
@@ -2582,7 +2587,7 @@ class FormattedText(TlObject):
         return "FormattedText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "entities": self.entities}
 
@@ -2617,7 +2622,7 @@ class FormattedTexts(TlObject):
         return "FormattedTexts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "texts": self.texts}
 
@@ -2668,7 +2673,7 @@ class RichMessage(TlObject):
         return "RichMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2747,7 +2752,7 @@ class InputRichMessageMedia(TlObject):
         return "InputRichMessageMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "media": self.media}
 
@@ -2782,7 +2787,7 @@ class RichMessageSourceBlocks(TlObject, RichMessageSource):
         return "RichMessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks}
 
@@ -2824,7 +2829,7 @@ class RichMessageSourceMarkdown(TlObject, RichMessageSource):
         return "RichMessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "media": self.media}
 
@@ -2866,7 +2871,7 @@ class RichMessageSourceHtml(TlObject, RichMessageSource):
         return "RichMessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "media": self.media}
 
@@ -2920,7 +2925,7 @@ class InputRichMessage(TlObject):
         return "InputRichMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -2983,7 +2988,7 @@ class DiffEntity(TlObject):
         return "DiffEntity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3034,7 +3039,7 @@ class DiffText(TlObject):
         return "DiffText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "entities": self.entities}
 
@@ -3076,7 +3081,7 @@ class FixedText(TlObject):
         return "FixedText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "diff_text": self.diff_text}
 
@@ -3124,7 +3129,7 @@ class TextCompositionStyleExample(TlObject):
         return "TextCompositionStyleExample"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3218,7 +3223,7 @@ class TextCompositionStyle(TlObject):
         return "TextCompositionStyle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3296,7 +3301,7 @@ class TextCompositionParameters(TlObject):
         return "TextCompositionParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3358,7 +3363,7 @@ class TermsOfService(TlObject):
         return "TermsOfService"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3430,7 +3435,7 @@ class Passkey(TlObject):
         return "Passkey"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3482,7 +3487,7 @@ class Passkeys(TlObject):
         return "Passkeys"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "passkeys": self.passkeys}
 
@@ -3510,7 +3515,7 @@ class AuthorizationStateWaitTdlibParameters(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -3538,7 +3543,7 @@ class AuthorizationStateWaitPhoneNumber(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -3595,7 +3600,7 @@ class AuthorizationStateWaitPremiumPurchase(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3651,7 +3656,7 @@ class AuthorizationStateWaitEmailAddress(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3717,7 +3722,7 @@ class AuthorizationStateWaitEmailCode(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3763,7 +3768,7 @@ class AuthorizationStateWaitCode(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "code_info": self.code_info}
 
@@ -3798,7 +3803,7 @@ class AuthorizationStateWaitOtherDeviceConfirmation(TlObject, AuthorizationState
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link": self.link}
 
@@ -3833,7 +3838,7 @@ class AuthorizationStateWaitRegistration(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "terms_of_service": self.terms_of_service}
 
@@ -3890,7 +3895,7 @@ class AuthorizationStateWaitPassword(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -3929,7 +3934,7 @@ class AuthorizationStateReady(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -3957,7 +3962,7 @@ class AuthorizationStateLoggingOut(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -3985,7 +3990,7 @@ class AuthorizationStateClosing(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -4013,7 +4018,7 @@ class AuthorizationStateClosed(TlObject, AuthorizationState):
         return "AuthorizationState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -4050,7 +4055,7 @@ class FirebaseDeviceVerificationParametersSafetyNet(
         return "FirebaseDeviceVerificationParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "nonce": self.nonce}
 
@@ -4094,7 +4099,7 @@ class FirebaseDeviceVerificationParametersPlayIntegrity(
         return "FirebaseDeviceVerificationParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4177,7 +4182,7 @@ class PasswordState(TlObject):
         return "PasswordState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4233,7 +4238,7 @@ class RecoveryEmailAddress(TlObject):
         return "RecoveryEmailAddress"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4278,7 +4283,7 @@ class TemporaryPasswordState(TlObject):
         return "TemporaryPasswordState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4366,7 +4371,7 @@ class LocalFile(TlObject):
         return "LocalFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4448,7 +4453,7 @@ class RemoteFile(TlObject, FileBoundMethods):
         return "RemoteFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4524,7 +4529,7 @@ class File(TlObject, FileBoundMethods):
         return "File"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4572,7 +4577,7 @@ class InputFileId(TlObject, InputFile):
         return "InputFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -4607,7 +4612,7 @@ class InputFileRemote(TlObject, InputFile):
         return "InputFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -4642,7 +4647,7 @@ class InputFileLocal(TlObject, InputFile):
         return "InputFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "path": self.path}
 
@@ -4693,7 +4698,7 @@ class InputFileGenerated(TlObject, InputFile):
         return "InputFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4765,7 +4770,7 @@ class PhotoSize(TlObject):
         return "PhotoSize"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4825,7 +4830,7 @@ class Minithumbnail(TlObject):
         return "Minithumbnail"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -4862,7 +4867,7 @@ class ThumbnailFormatJpeg(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -4890,7 +4895,7 @@ class ThumbnailFormatGif(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -4918,7 +4923,7 @@ class ThumbnailFormatMpeg4(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -4946,7 +4951,7 @@ class ThumbnailFormatPng(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -4974,7 +4979,7 @@ class ThumbnailFormatTgs(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5002,7 +5007,7 @@ class ThumbnailFormatWebm(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5030,7 +5035,7 @@ class ThumbnailFormatWebp(TlObject, ThumbnailFormat):
         return "ThumbnailFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5094,7 +5099,7 @@ class Thumbnail(TlObject):
         return "Thumbnail"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -5133,7 +5138,7 @@ class MaskPointForehead(TlObject, MaskPoint):
         return "MaskPoint"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5161,7 +5166,7 @@ class MaskPointEyes(TlObject, MaskPoint):
         return "MaskPoint"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5189,7 +5194,7 @@ class MaskPointMouth(TlObject, MaskPoint):
         return "MaskPoint"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5217,7 +5222,7 @@ class MaskPointChin(TlObject, MaskPoint):
         return "MaskPoint"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5278,7 +5283,7 @@ class MaskPosition(TlObject):
         return "MaskPosition"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -5317,7 +5322,7 @@ class StickerFormatWebp(TlObject, StickerFormat):
         return "StickerFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5345,7 +5350,7 @@ class StickerFormatTgs(TlObject, StickerFormat):
         return "StickerFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5373,7 +5378,7 @@ class StickerFormatWebm(TlObject, StickerFormat):
         return "StickerFormat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5401,7 +5406,7 @@ class StickerTypeRegular(TlObject, StickerType):
         return "StickerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5429,7 +5434,7 @@ class StickerTypeMask(TlObject, StickerType):
         return "StickerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5457,7 +5462,7 @@ class StickerTypeCustomEmoji(TlObject, StickerType):
         return "StickerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5492,7 +5497,7 @@ class StickerFullTypeRegular(TlObject, StickerFullType):
         return "StickerFullType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "premium_animation": self.premium_animation}
 
@@ -5527,7 +5532,7 @@ class StickerFullTypeMask(TlObject, StickerFullType):
         return "StickerFullType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "mask_position": self.mask_position}
 
@@ -5569,7 +5574,7 @@ class StickerFullTypeCustomEmoji(TlObject, StickerFullType):
         return "StickerFullType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -5611,7 +5616,7 @@ class ClosedVectorPath(TlObject):
         return "ClosedVectorPath"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "commands": self.commands}
 
@@ -5646,7 +5651,7 @@ class Outline(TlObject):
         return "Outline"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "paths": self.paths}
 
@@ -5748,7 +5753,7 @@ class PollOption(TlObject):
         return "PollOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -5825,7 +5830,7 @@ class InputPollOption(TlObject):
         return "InputPollOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "media": self.media}
 
@@ -5853,7 +5858,7 @@ class PollTypeRegular(TlObject, PollType):
         return "PollType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -5913,7 +5918,7 @@ class PollTypeQuiz(TlObject, PollType):
         return "PollType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -5957,7 +5962,7 @@ class InputPollTypeRegular(TlObject, InputPollType):
         return "InputPollType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6020,7 +6025,7 @@ class InputPollTypeQuiz(TlObject, InputPollType):
         return "InputPollType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6057,7 +6062,7 @@ class PollVoteRestrictionReasonClosed(TlObject, PollVoteRestrictionReason):
         return "PollVoteRestrictionReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -6085,7 +6090,7 @@ class PollVoteRestrictionReasonYetUnsent(TlObject, PollVoteRestrictionReason):
         return "PollVoteRestrictionReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -6113,7 +6118,7 @@ class PollVoteRestrictionReasonScheduled(TlObject, PollVoteRestrictionReason):
         return "PollVoteRestrictionReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -6148,7 +6153,7 @@ class PollVoteRestrictionReasonCountryRestricted(TlObject, PollVoteRestrictionRe
         return "PollVoteRestrictionReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "country_code": self.country_code}
 
@@ -6183,7 +6188,7 @@ class PollVoteRestrictionReasonMembershipRequired(TlObject, PollVoteRestrictionR
         return "PollVoteRestrictionReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -6211,7 +6216,7 @@ class PollVoteRestrictionReasonOther(TlObject, PollVoteRestrictionReason):
         return "PollVoteRestrictionReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -6268,7 +6273,7 @@ class ChecklistTask(TlObject):
         return "ChecklistTask"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6321,7 +6326,7 @@ class InputChecklistTask(TlObject):
         return "InputChecklistTask"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "text": self.text}
 
@@ -6390,7 +6395,7 @@ class Checklist(TlObject):
         return "Checklist"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6462,7 +6467,7 @@ class InputChecklist(TlObject):
         return "InputChecklist"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6560,7 +6565,7 @@ class Animation(TlObject):
         return "Animation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6668,7 +6673,7 @@ class Audio(TlObject):
         return "Audio"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6731,7 +6736,7 @@ class Audios(TlObject):
         return "Audios"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6801,7 +6806,7 @@ class Document(TlObject):
         return "Document"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6865,7 +6870,7 @@ class Photo(TlObject):
         return "Photo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -6964,7 +6969,7 @@ class Sticker(TlObject):
         return "Sticker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7078,7 +7083,7 @@ class Video(TlObject):
         return "Video"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7179,7 +7184,7 @@ class VideoNote(TlObject):
         return "VideoNote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7262,7 +7267,7 @@ class VoiceNote(TlObject):
         return "VoiceNote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7344,7 +7349,7 @@ class AnimatedEmoji(TlObject):
         return "AnimatedEmoji"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7422,7 +7427,7 @@ class Contact(TlObject):
         return "Contact"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7486,7 +7491,7 @@ class Location(TlObject):
         return "Location"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7552,7 +7557,7 @@ class LiveLocation(TlObject):
         return "LiveLocation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7632,7 +7637,7 @@ class Venue(TlObject):
         return "Venue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7722,7 +7727,7 @@ class Game(TlObject):
         return "Game"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7808,7 +7813,7 @@ class StakeDiceState(TlObject):
         return "StakeDiceState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -7886,7 +7891,7 @@ class WebApp(TlObject):
         return "WebApp"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8046,7 +8051,7 @@ class Poll(TlObject):
         return "Poll"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8154,7 +8159,7 @@ class AlternativeVideo(TlObject):
         return "AlternativeVideo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8226,7 +8231,7 @@ class VideoStoryboard(TlObject):
         return "VideoStoryboard"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8310,7 +8315,7 @@ class Background(TlObject):
         return "Background"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8360,7 +8365,7 @@ class Backgrounds(TlObject):
         return "Backgrounds"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "backgrounds": self.backgrounds}
 
@@ -8405,7 +8410,7 @@ class ChatBackground(TlObject):
         return "ChatBackground"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8481,7 +8486,7 @@ class ProfilePhoto(TlObject):
         return "ProfilePhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8559,7 +8564,7 @@ class ChatPhotoInfo(TlObject):
         return "ChatPhotoInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -8600,7 +8605,7 @@ class ProfileTabPosts(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8628,7 +8633,7 @@ class ProfileTabGifts(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8656,7 +8661,7 @@ class ProfileTabMedia(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8684,7 +8689,7 @@ class ProfileTabFiles(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8712,7 +8717,7 @@ class ProfileTabLinks(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8740,7 +8745,7 @@ class ProfileTabMusic(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8768,7 +8773,7 @@ class ProfileTabVoice(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8796,7 +8801,7 @@ class ProfileTabGifs(TlObject, ProfileTab):
         return "ProfileTab"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8824,7 +8829,7 @@ class UserTypeRegular(TlObject, UserType):
         return "UserType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8852,7 +8857,7 @@ class UserTypeDeleted(TlObject, UserType):
         return "UserType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -8981,7 +8986,7 @@ class UserTypeBot(TlObject, UserType):
         return "UserType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9048,7 +9053,7 @@ class UserTypeUnknown(TlObject, UserType):
         return "UserType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -9099,7 +9104,7 @@ class BotCommand(TlObject):
         return "BotCommand"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9150,7 +9155,7 @@ class BotCommands(TlObject):
         return "BotCommands"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9197,7 +9202,7 @@ class BotMenuButton(TlObject):
         return "BotMenuButton"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "url": self.url}
 
@@ -9242,7 +9247,7 @@ class BotAccessSettings(TlObject):
         return "BotAccessSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9277,7 +9282,7 @@ class BotCallbackQueryModeDefault(TlObject, BotCallbackQueryMode):
         return "BotCallbackQueryMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -9305,7 +9310,7 @@ class BotCallbackQueryModeAuto(TlObject, BotCallbackQueryMode):
         return "BotCallbackQueryMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -9333,7 +9338,7 @@ class BotCallbackQueryModeInline(TlObject, BotCallbackQueryMode):
         return "BotCallbackQueryMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -9368,7 +9373,7 @@ class BotSettingIsInline(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_inline": self.is_inline}
 
@@ -9403,7 +9408,7 @@ class BotSettingInlineQueryPlaceholder(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "placeholder": self.placeholder}
 
@@ -9438,7 +9443,7 @@ class BotSettingNeedLocation(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "need_location": self.need_location}
 
@@ -9473,7 +9478,7 @@ class BotSettingInlineFeedback(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "share_denominator": self.share_denominator}
 
@@ -9508,7 +9513,7 @@ class BotSettingCanJoinGroups(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "can_join_groups": self.can_join_groups}
 
@@ -9543,7 +9548,7 @@ class BotSettingCanReadAllGroupMessages(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9583,7 +9588,7 @@ class BotSettingCanConnectToBusiness(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9621,7 +9626,7 @@ class BotSettingCanManageBots(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "can_manage_bots": self.can_manage_bots}
 
@@ -9656,7 +9661,7 @@ class BotSettingSupportsGuestQueries(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9694,7 +9699,7 @@ class BotSettingIsGuard(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_guard": self.is_guard}
 
@@ -9729,7 +9734,7 @@ class BotSettingHasTopics(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "has_topics": self.has_topics}
 
@@ -9764,7 +9769,7 @@ class BotSettingAllowsUsersToCreateTopics(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9804,7 +9809,7 @@ class BotSettingHasTopicSidebar(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "has_topic_sidebar": self.has_topic_sidebar}
 
@@ -9839,7 +9844,7 @@ class BotSettingCanCommunicateWithBots(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -9884,7 +9889,7 @@ class BotSettingCallbackQueryMode(TlObject, BotSetting):
         return "BotSetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "mode": self.mode}
 
@@ -9941,7 +9946,7 @@ class BotVerificationParameters(TlObject):
         return "BotVerificationParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10003,7 +10008,7 @@ class BotVerification(TlObject):
         return "BotVerification"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10071,7 +10076,7 @@ class VerificationStatus(TlObject):
         return "VerificationStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10128,7 +10133,7 @@ class ChatLocation(TlObject):
         return "ChatLocation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10182,7 +10187,7 @@ class Birthdate(TlObject):
         return "Birthdate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10233,7 +10238,7 @@ class CloseBirthdayUser(TlObject):
         return "CloseBirthdayUser"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10268,7 +10273,7 @@ class BusinessAwayMessageScheduleAlways(TlObject, BusinessAwayMessageSchedule):
         return "BusinessAwayMessageSchedule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -10298,7 +10303,7 @@ class BusinessAwayMessageScheduleOutsideOfOpeningHours(
         return "BusinessAwayMessageSchedule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -10338,7 +10343,7 @@ class BusinessAwayMessageScheduleCustom(TlObject, BusinessAwayMessageSchedule):
         return "BusinessAwayMessageSchedule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10387,7 +10392,7 @@ class BusinessLocation(TlObject):
         return "BusinessLocation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10469,7 +10474,7 @@ class BusinessRecipients(TlObject):
         return "BusinessRecipients"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10546,7 +10551,7 @@ class BusinessAwayMessageSettings(TlObject):
         return "BusinessAwayMessageSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10608,7 +10613,7 @@ class BusinessGreetingMessageSettings(TlObject):
         return "BusinessGreetingMessageSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10734,7 +10739,7 @@ class BusinessBotRights(TlObject):
         return "BusinessBotRights"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10820,7 +10825,7 @@ class BusinessConnectedBot(TlObject):
         return "BusinessConnectedBot"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10886,7 +10891,7 @@ class BusinessConnectedBotInfo(TlObject):
         return "BusinessConnectedBotInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -10948,7 +10953,7 @@ class BusinessStartPage(TlObject):
         return "BusinessStartPage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11012,7 +11017,7 @@ class InputBusinessStartPage(TlObject):
         return "InputBusinessStartPage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11063,7 +11068,7 @@ class BusinessOpeningHoursInterval(TlObject):
         return "BusinessOpeningHoursInterval"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11115,7 +11120,7 @@ class BusinessOpeningHours(TlObject):
         return "BusinessOpeningHours"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11203,7 +11208,7 @@ class BusinessInfo(TlObject):
         return "BusinessInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11279,7 +11284,7 @@ class BusinessChatLink(TlObject):
         return "BusinessChatLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11325,7 +11330,7 @@ class BusinessChatLinks(TlObject):
         return "BusinessChatLinks"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "links": self.links}
 
@@ -11367,7 +11372,7 @@ class InputBusinessChatLink(TlObject):
         return "InputBusinessChatLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "title": self.title}
 
@@ -11409,7 +11414,7 @@ class BusinessChatLinkInfo(TlObject):
         return "BusinessChatLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id, "text": self.text}
 
@@ -11451,7 +11456,7 @@ class ChatPhotoStickerTypeRegularOrMask(TlObject, ChatPhotoStickerType):
         return "ChatPhotoStickerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11493,7 +11498,7 @@ class ChatPhotoStickerTypeCustomEmoji(TlObject, ChatPhotoStickerType):
         return "ChatPhotoStickerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_id": self.custom_emoji_id}
 
@@ -11543,7 +11548,7 @@ class ChatPhotoSticker(TlObject):
         return "ChatPhotoSticker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11601,7 +11606,7 @@ class AnimatedChatPhoto(TlObject):
         return "AnimatedChatPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11685,7 +11690,7 @@ class ChatPhoto(TlObject):
         return "ChatPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11744,7 +11749,7 @@ class ChatPhotos(TlObject):
         return "ChatPhotos"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11786,7 +11791,7 @@ class InputChatPhotoPrevious(TlObject, InputChatPhoto):
         return "InputChatPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_photo_id": self.chat_photo_id}
 
@@ -11829,7 +11834,7 @@ class InputChatPhotoStatic(TlObject, InputChatPhoto):
         return "InputChatPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -11878,7 +11883,7 @@ class InputChatPhotoAnimation(TlObject, InputChatPhoto):
         return "InputChatPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -11920,7 +11925,7 @@ class InputChatPhotoSticker(TlObject, InputChatPhoto):
         return "InputChatPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker}
 
@@ -12049,7 +12054,7 @@ class ChatPermissions(TlObject):
         return "ChatPermissions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12225,7 +12230,7 @@ class ChatAdministratorRights(TlObject):
         return "ChatAdministratorRights"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12387,7 +12392,7 @@ class ThemeParameters(TlObject):
         return "ThemeParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12448,7 +12453,7 @@ class WebAppOpenModeCompact(TlObject, WebAppOpenMode):
         return "WebAppOpenMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -12476,7 +12481,7 @@ class WebAppOpenModeFullSize(TlObject, WebAppOpenMode):
         return "WebAppOpenMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -12504,7 +12509,7 @@ class WebAppOpenModeFullScreen(TlObject, WebAppOpenMode):
         return "WebAppOpenMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -12555,7 +12560,7 @@ class FoundWebApp(TlObject):
         return "FoundWebApp"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12606,7 +12611,7 @@ class WebAppUrl(TlObject):
         return "WebAppUrl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12655,7 +12660,7 @@ class WebAppInfo(TlObject):
         return "WebAppInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "launch_id": self.launch_id, "url": self.url}
 
@@ -12706,7 +12711,7 @@ class MainWebApp(TlObject):
         return "MainWebApp"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url, "mode": self.mode}
 
@@ -12760,7 +12765,7 @@ class WebAppOpenParameters(TlObject):
         return "WebAppOpenParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12838,7 +12843,7 @@ class AreaPosition(TlObject):
         return "AreaPosition"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -12888,7 +12893,7 @@ class GiftResalePriceStar(TlObject, GiftResalePrice):
         return "GiftResalePrice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_count": self.star_count}
 
@@ -12923,7 +12928,7 @@ class GiftResalePriceGram(TlObject, GiftResalePrice):
         return "GiftResalePrice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gram_cent_count": self.gram_cent_count}
 
@@ -12951,7 +12956,7 @@ class GiftPurchaseOfferStatePending(TlObject, GiftPurchaseOfferState):
         return "GiftPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -12979,7 +12984,7 @@ class GiftPurchaseOfferStateAccepted(TlObject, GiftPurchaseOfferState):
         return "GiftPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13007,7 +13012,7 @@ class GiftPurchaseOfferStateRejected(TlObject, GiftPurchaseOfferState):
         return "GiftPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13035,7 +13040,7 @@ class GiftOnChainPurchaseOfferStatePending(TlObject, GiftOnChainPurchaseOfferSta
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13063,7 +13068,7 @@ class GiftOnChainPurchaseOfferStateSettled(TlObject, GiftOnChainPurchaseOfferSta
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13091,7 +13096,7 @@ class GiftOnChainPurchaseOfferStateAccepted(TlObject, GiftOnChainPurchaseOfferSt
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13119,7 +13124,7 @@ class GiftOnChainPurchaseOfferStateCanceling(TlObject, GiftOnChainPurchaseOfferS
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13154,7 +13159,7 @@ class GiftOnChainPurchaseOfferStateDeclined(TlObject, GiftOnChainPurchaseOfferSt
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "refund_amount": self.refund_amount}
 
@@ -13196,7 +13201,7 @@ class GiftOnChainPurchaseOfferStateCanceled(TlObject, GiftOnChainPurchaseOfferSt
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13238,7 +13243,7 @@ class GiftOnChainPurchaseOfferStateExpired(TlObject, GiftOnChainPurchaseOfferSta
         return "GiftOnChainPurchaseOfferState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "refund_amount": self.refund_amount}
 
@@ -13273,7 +13278,7 @@ class SuggestedPostPriceStar(TlObject, SuggestedPostPrice):
         return "SuggestedPostPrice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_count": self.star_count}
 
@@ -13308,7 +13313,7 @@ class SuggestedPostPriceGram(TlObject, SuggestedPostPrice):
         return "SuggestedPostPrice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gram_cent_count": self.gram_cent_count}
 
@@ -13336,7 +13341,7 @@ class SuggestedPostStatePending(TlObject, SuggestedPostState):
         return "SuggestedPostState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13364,7 +13369,7 @@ class SuggestedPostStateApproved(TlObject, SuggestedPostState):
         return "SuggestedPostState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13392,7 +13397,7 @@ class SuggestedPostStateDeclined(TlObject, SuggestedPostState):
         return "SuggestedPostState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13458,7 +13463,7 @@ class SuggestedPostInfo(TlObject):
         return "SuggestedPostInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13516,7 +13521,7 @@ class InputSuggestedPostInfo(TlObject):
         return "InputSuggestedPostInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13551,7 +13556,7 @@ class SuggestedPostRefundReasonPostDeleted(TlObject, SuggestedPostRefundReason):
         return "SuggestedPostRefundReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13579,7 +13584,7 @@ class SuggestedPostRefundReasonPaymentRefunded(TlObject, SuggestedPostRefundReas
         return "SuggestedPostRefundReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -13621,7 +13626,7 @@ class StarAmount(TlObject):
         return "StarAmount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13670,7 +13675,7 @@ class StarSubscriptionTypeChannel(TlObject, StarSubscriptionType):
         return "StarSubscriptionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13734,7 +13739,7 @@ class StarSubscriptionTypeBot(TlObject, StarSubscriptionType):
         return "StarSubscriptionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13785,7 +13790,7 @@ class StarSubscriptionPricing(TlObject):
         return "StarSubscriptionPricing"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13867,7 +13872,7 @@ class StarSubscription(TlObject):
         return "StarSubscription"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13941,7 +13946,7 @@ class StarSubscriptions(TlObject):
         return "StarSubscriptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -13980,7 +13985,7 @@ class AffiliateTypeCurrentUser(TlObject, AffiliateType):
         return "AffiliateType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -14015,7 +14020,7 @@ class AffiliateTypeBot(TlObject, AffiliateType):
         return "AffiliateType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -14050,7 +14055,7 @@ class AffiliateTypeChannel(TlObject, AffiliateType):
         return "AffiliateType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -14078,7 +14083,7 @@ class AffiliateProgramSortOrderProfitability(TlObject, AffiliateProgramSortOrder
         return "AffiliateProgramSortOrder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -14106,7 +14111,7 @@ class AffiliateProgramSortOrderCreationDate(TlObject, AffiliateProgramSortOrder)
         return "AffiliateProgramSortOrder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -14134,7 +14139,7 @@ class AffiliateProgramSortOrderRevenue(TlObject, AffiliateProgramSortOrder):
         return "AffiliateProgramSortOrder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -14176,7 +14181,7 @@ class AffiliateProgramParameters(TlObject):
         return "AffiliateProgramParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14234,7 +14239,7 @@ class AffiliateProgramInfo(TlObject):
         return "AffiliateProgramInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14298,7 +14303,7 @@ class AffiliateInfo(TlObject):
         return "AffiliateInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14349,7 +14354,7 @@ class FoundAffiliateProgram(TlObject):
         return "FoundAffiliateProgram"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14407,7 +14412,7 @@ class FoundAffiliatePrograms(TlObject):
         return "FoundAffiliatePrograms"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14491,7 +14496,7 @@ class ConnectedAffiliateProgram(TlObject):
         return "ConnectedAffiliateProgram"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14559,7 +14564,7 @@ class ConnectedAffiliatePrograms(TlObject):
         return "ConnectedAffiliatePrograms"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14619,7 +14624,7 @@ class ProductInfo(TlObject):
         return "ProductInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14757,7 +14762,7 @@ class PremiumPaymentOption(TlObject):
         return "PremiumPaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14829,7 +14834,7 @@ class PremiumStatePaymentOption(TlObject):
         return "PremiumStatePaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14915,7 +14920,7 @@ class PremiumGiftPaymentOption(TlObject):
         return "PremiumGiftPaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -14969,7 +14974,7 @@ class PremiumGiftPaymentOptions(TlObject):
         return "PremiumGiftPaymentOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "options": self.options}
 
@@ -15038,7 +15043,7 @@ class PremiumGiveawayPaymentOption(TlObject):
         return "PremiumGiveawayPaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15090,7 +15095,7 @@ class PremiumGiveawayPaymentOptions(TlObject):
         return "PremiumGiveawayPaymentOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "options": self.options}
 
@@ -15171,7 +15176,7 @@ class PremiumGiftCodeInfo(TlObject):
         return "PremiumGiftCodeInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15253,7 +15258,7 @@ class StarPaymentOption(TlObject):
         return "StarPaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15301,7 +15306,7 @@ class StarPaymentOptions(TlObject):
         return "StarPaymentOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "options": self.options}
 
@@ -15352,7 +15357,7 @@ class StarGiveawayWinnerOption(TlObject):
         return "StarGiveawayWinnerOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15442,7 +15447,7 @@ class StarGiveawayPaymentOption(TlObject):
         return "StarGiveawayPaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15498,7 +15503,7 @@ class StarGiveawayPaymentOptions(TlObject):
         return "StarGiveawayPaymentOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "options": self.options}
 
@@ -15561,7 +15566,7 @@ class AcceptedGiftTypes(TlObject):
         return "AcceptedGiftTypes"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15619,7 +15624,7 @@ class GiftSettings(TlObject):
         return "GiftSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15677,7 +15682,7 @@ class GiftAuction(TlObject):
         return "GiftAuction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15737,7 +15742,7 @@ class GiftBackground(TlObject):
         return "GiftBackground"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15788,7 +15793,7 @@ class GiftPurchaseLimits(TlObject):
         return "GiftPurchaseLimits"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15864,7 +15869,7 @@ class GiftResaleParameters(TlObject):
         return "GiftResaleParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15936,7 +15941,7 @@ class GiftCollection(TlObject):
         return "GiftCollection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -15982,7 +15987,7 @@ class GiftCollections(TlObject):
         return "GiftCollections"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "collections": self.collections}
 
@@ -16010,7 +16015,7 @@ class CanSendGiftResultOk(TlObject, CanSendGiftResult):
         return "CanSendGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16045,7 +16050,7 @@ class CanSendGiftResultFail(TlObject, CanSendGiftResult):
         return "CanSendGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "reason": self.reason}
 
@@ -16080,7 +16085,7 @@ class UpgradedGiftOriginUpgrade(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift_message_id": self.gift_message_id}
 
@@ -16108,7 +16113,7 @@ class UpgradedGiftOriginTransfer(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16145,7 +16150,7 @@ class UpgradedGiftOriginResale(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "price": self.price}
 
@@ -16173,7 +16178,7 @@ class UpgradedGiftOriginBlockchain(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16201,7 +16206,7 @@ class UpgradedGiftOriginPrepaidUpgrade(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16238,7 +16243,7 @@ class UpgradedGiftOriginOffer(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "price": self.price}
 
@@ -16266,7 +16271,7 @@ class UpgradedGiftOriginCraft(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16301,7 +16306,7 @@ class UpgradedGiftOriginOnChainResale(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gram_amount": self.gram_amount}
 
@@ -16336,7 +16341,7 @@ class UpgradedGiftOriginOnChainOffer(TlObject, UpgradedGiftOrigin):
         return "UpgradedGiftOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gram_amount": self.gram_amount}
 
@@ -16371,7 +16376,7 @@ class UpgradedGiftAttributeRarityPerMille(TlObject, UpgradedGiftAttributeRarity)
         return "UpgradedGiftAttributeRarity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "per_mille": self.per_mille}
 
@@ -16399,7 +16404,7 @@ class UpgradedGiftAttributeRarityUncommon(TlObject, UpgradedGiftAttributeRarity)
         return "UpgradedGiftAttributeRarity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16427,7 +16432,7 @@ class UpgradedGiftAttributeRarityRare(TlObject, UpgradedGiftAttributeRarity):
         return "UpgradedGiftAttributeRarity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16455,7 +16460,7 @@ class UpgradedGiftAttributeRarityEpic(TlObject, UpgradedGiftAttributeRarity):
         return "UpgradedGiftAttributeRarity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16483,7 +16488,7 @@ class UpgradedGiftAttributeRarityLegendary(TlObject, UpgradedGiftAttributeRarity
         return "UpgradedGiftAttributeRarity"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -16545,7 +16550,7 @@ class UpgradedGiftModel(TlObject):
         return "UpgradedGiftModel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -16612,7 +16617,7 @@ class UpgradedGiftSymbol(TlObject):
         return "UpgradedGiftSymbol"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -16678,7 +16683,7 @@ class UpgradedGiftBackdropColors(TlObject):
         return "UpgradedGiftBackdropColors"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -16751,7 +16756,7 @@ class UpgradedGiftBackdrop(TlObject):
         return "UpgradedGiftBackdrop"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -16819,7 +16824,7 @@ class UpgradedGiftOriginalDetails(TlObject):
         return "UpgradedGiftOriginalDetails"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -16905,7 +16910,7 @@ class UpgradedGiftColors(TlObject):
         return "UpgradedGiftColors"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17063,7 +17068,7 @@ class Gift(TlObject):
         return "Gift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17335,7 +17340,7 @@ class UpgradedGift(TlObject):
         return "UpgradedGift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17529,7 +17534,7 @@ class UpgradedGiftValueInfo(TlObject):
         return "UpgradedGiftValueInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17611,7 +17616,7 @@ class UpgradedGiftDepositInfo(TlObject):
         return "UpgradedGiftDepositInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17660,7 +17665,7 @@ class TonSmartContractInitialState(TlObject):
         return "TonSmartContractInitialState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "code": self.code, "data": self.data}
 
@@ -17726,7 +17731,7 @@ class TonWalletMessage(TlObject):
         return "TonWalletMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17820,7 +17825,7 @@ class GiftOnChainPurchaseOfferTransaction(TlObject):
         return "GiftOnChainPurchaseOfferTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17896,7 +17901,7 @@ class GiftOnChainSaleTransactionFragment(TlObject, GiftOnChainSaleTransaction):
         return "GiftOnChainSaleTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -17958,7 +17963,7 @@ class GiftOnChainSaleTransactionFixedPrice(TlObject, GiftOnChainSaleTransaction)
         return "GiftOnChainSaleTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18054,7 +18059,7 @@ class UpgradeGiftResult(TlObject):
         return "UpgradeGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18121,7 +18126,7 @@ class CraftGiftResultSuccess(TlObject, CraftGiftResult):
         return "CraftGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18163,7 +18168,7 @@ class CraftGiftResultTooEarly(TlObject, CraftGiftResult):
         return "CraftGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "retry_after": self.retry_after}
 
@@ -18191,7 +18196,7 @@ class CraftGiftResultInvalidGift(TlObject, CraftGiftResult):
         return "CraftGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -18219,7 +18224,7 @@ class CraftGiftResultFail(TlObject, CraftGiftResult):
         return "CraftGiftResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -18276,7 +18281,7 @@ class AvailableGift(TlObject):
         return "AvailableGift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18322,7 +18327,7 @@ class AvailableGifts(TlObject):
         return "AvailableGifts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gifts": self.gifts}
 
@@ -18362,7 +18367,7 @@ class GiftUpgradePrice(TlObject):
         return "GiftUpgradePrice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18404,7 +18409,7 @@ class UpgradedGiftAttributeIdModel(TlObject, UpgradedGiftAttributeId):
         return "UpgradedGiftAttributeId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker_id": self.sticker_id}
 
@@ -18439,7 +18444,7 @@ class UpgradedGiftAttributeIdSymbol(TlObject, UpgradedGiftAttributeId):
         return "UpgradedGiftAttributeId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker_id": self.sticker_id}
 
@@ -18474,7 +18479,7 @@ class UpgradedGiftAttributeIdBackdrop(TlObject, UpgradedGiftAttributeId):
         return "UpgradedGiftAttributeId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "backdrop_id": self.backdrop_id}
 
@@ -18516,7 +18521,7 @@ class UpgradedGiftModelCount(TlObject):
         return "UpgradedGiftModelCount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18565,7 +18570,7 @@ class UpgradedGiftSymbolCount(TlObject):
         return "UpgradedGiftSymbolCount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18617,7 +18622,7 @@ class UpgradedGiftBackdropCount(TlObject):
         return "UpgradedGiftBackdropCount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18652,7 +18657,7 @@ class GiftForResaleOrderPrice(TlObject, GiftForResaleOrder):
         return "GiftForResaleOrder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -18680,7 +18685,7 @@ class GiftForResaleOrderPriceChangeDate(TlObject, GiftForResaleOrder):
         return "GiftForResaleOrder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -18708,7 +18713,7 @@ class GiftForResaleOrderNumber(TlObject, GiftForResaleOrder):
         return "GiftForResaleOrder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -18750,7 +18755,7 @@ class GiftForResale(TlObject):
         return "GiftForResale"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18826,7 +18831,7 @@ class GiftsForResale(TlObject):
         return "GiftsForResale"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -18876,7 +18881,7 @@ class GiftResaleResultOk(TlObject, GiftResaleResult):
         return "GiftResaleResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "received_gift_id": self.received_gift_id}
 
@@ -18913,7 +18918,7 @@ class GiftResaleResultPriceIncreased(TlObject, GiftResaleResult):
         return "GiftResaleResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "price": self.price}
 
@@ -18948,7 +18953,7 @@ class SentGiftRegular(TlObject, SentGift):
         return "SentGift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift}
 
@@ -18983,7 +18988,7 @@ class SentGiftUpgraded(TlObject, SentGift):
         return "SentGift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift}
 
@@ -19160,7 +19165,7 @@ class ReceivedGift(TlObject):
         return "ReceivedGift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19272,7 +19277,7 @@ class ReceivedGifts(TlObject):
         return "ReceivedGifts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19320,7 +19325,7 @@ class AttributeCraftPersistenceProbability(TlObject):
         return "AttributeCraftPersistenceProbability"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19385,7 +19390,7 @@ class GiftsForCrafting(TlObject):
         return "GiftsForCrafting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19463,7 +19468,7 @@ class GiftUpgradePreview(TlObject):
         return "GiftUpgradePreview"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19527,7 +19532,7 @@ class GiftUpgradeVariants(TlObject):
         return "GiftUpgradeVariants"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19587,7 +19592,7 @@ class AuctionBid(TlObject):
         return "AuctionBid"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19659,7 +19664,7 @@ class UserAuctionBid(TlObject):
         return "UserAuctionBid"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19729,7 +19734,7 @@ class AuctionRound(TlObject):
         return "AuctionRound"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19851,7 +19856,7 @@ class AuctionStateActive(TlObject, AuctionState):
         return "AuctionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -19955,7 +19960,7 @@ class AuctionStateFinished(TlObject, AuctionState):
         return "AuctionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20017,7 +20022,7 @@ class GiftAuctionState(TlObject):
         return "GiftAuctionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift, "state": self.state}
 
@@ -20098,7 +20103,7 @@ class GiftAuctionAcquiredGift(TlObject):
         return "GiftAuctionAcquiredGift"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20152,7 +20157,7 @@ class GiftAuctionAcquiredGifts(TlObject):
         return "GiftAuctionAcquiredGifts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gifts": self.gifts}
 
@@ -20180,7 +20185,7 @@ class TransactionDirectionIncoming(TlObject, TransactionDirection):
         return "TransactionDirection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20208,7 +20213,7 @@ class TransactionDirectionOutgoing(TlObject, TransactionDirection):
         return "TransactionDirection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20236,7 +20241,7 @@ class StarTransactionTypePremiumBotDeposit(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20264,7 +20269,7 @@ class StarTransactionTypeAppStoreDeposit(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20292,7 +20297,7 @@ class StarTransactionTypeGooglePlayDeposit(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20320,7 +20325,7 @@ class StarTransactionTypeFragmentDeposit(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20362,7 +20367,7 @@ class StarTransactionTypeUserDeposit(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20411,7 +20416,7 @@ class StarTransactionTypeGiveawayDeposit(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20460,7 +20465,7 @@ class StarTransactionTypeFragmentWithdrawal(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "withdrawal_state": self.withdrawal_state}
 
@@ -20488,7 +20493,7 @@ class StarTransactionTypeTelegramAdsWithdrawal(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -20523,7 +20528,7 @@ class StarTransactionTypeTelegramApiUsage(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "request_count": self.request_count}
 
@@ -20565,7 +20570,7 @@ class StarTransactionTypeBotPaidMediaPurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "media": self.media}
 
@@ -20625,7 +20630,7 @@ class StarTransactionTypeBotPaidMediaSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20687,7 +20692,7 @@ class StarTransactionTypeChannelPaidMediaPurchase(TlObject, StarTransactionType)
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20747,7 +20752,7 @@ class StarTransactionTypeChannelPaidMediaSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20798,7 +20803,7 @@ class StarTransactionTypeBotInvoicePurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20862,7 +20867,7 @@ class StarTransactionTypeBotInvoiceSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20924,7 +20929,7 @@ class StarTransactionTypeBotSubscriptionPurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -20996,7 +21001,7 @@ class StarTransactionTypeBotSubscriptionSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21051,7 +21056,7 @@ class StarTransactionTypeChannelSubscriptionPurchase(TlObject, StarTransactionTy
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21100,7 +21105,7 @@ class StarTransactionTypeChannelSubscriptionSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21152,7 +21157,7 @@ class StarTransactionTypeGiftAuctionBid(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "owner_id": self.owner_id, "gift": self.gift}
 
@@ -21197,7 +21202,7 @@ class StarTransactionTypeGiftPurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "owner_id": self.owner_id, "gift": self.gift}
 
@@ -21232,7 +21237,7 @@ class StarTransactionTypeGiftPurchaseOffer(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift}
 
@@ -21277,7 +21282,7 @@ class StarTransactionTypeGiftTransfer(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "owner_id": self.owner_id, "gift": self.gift}
 
@@ -21322,7 +21327,7 @@ class StarTransactionTypeGiftOriginalDetailsDrop(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "owner_id": self.owner_id, "gift": self.gift}
 
@@ -21362,7 +21367,7 @@ class StarTransactionTypeGiftSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "gift": self.gift}
 
@@ -21404,7 +21409,7 @@ class StarTransactionTypeGiftUpgrade(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "gift": self.gift}
 
@@ -21449,7 +21454,7 @@ class StarTransactionTypeGiftUpgradePurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "owner_id": self.owner_id, "gift": self.gift}
 
@@ -21491,7 +21496,7 @@ class StarTransactionTypeUpgradedGiftPurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "gift": self.gift}
 
@@ -21554,7 +21559,7 @@ class StarTransactionTypeUpgradedGiftSale(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21607,7 +21612,7 @@ class StarTransactionTypeChannelPaidReactionSend(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21654,7 +21659,7 @@ class StarTransactionTypeChannelPaidReactionReceive(TlObject, StarTransactionTyp
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21703,7 +21708,7 @@ class StarTransactionTypeAffiliateProgramCommission(TlObject, StarTransactionTyp
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21752,7 +21757,7 @@ class StarTransactionTypePaidMessageSend(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21816,7 +21821,7 @@ class StarTransactionTypePaidMessageReceive(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21862,7 +21867,7 @@ class StarTransactionTypePaidGroupCallMessageSend(TlObject, StarTransactionType)
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -21913,7 +21918,7 @@ class StarTransactionTypePaidGroupCallMessageReceive(TlObject, StarTransactionTy
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -21957,7 +21962,7 @@ class StarTransactionTypePaidGroupCallReactionSend(TlObject, StarTransactionType
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -22008,7 +22013,7 @@ class StarTransactionTypePaidGroupCallReactionReceive(TlObject, StarTransactionT
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22052,7 +22057,7 @@ class StarTransactionTypeSuggestedPostPaymentSend(TlObject, StarTransactionType)
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -22087,7 +22092,7 @@ class StarTransactionTypeSuggestedPostPaymentReceive(TlObject, StarTransactionTy
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -22138,7 +22143,7 @@ class StarTransactionTypePremiumPurchase(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22182,7 +22187,7 @@ class StarTransactionTypeBusinessBotTransferSend(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -22217,7 +22222,7 @@ class StarTransactionTypeBusinessBotTransferReceive(TlObject, StarTransactionTyp
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -22245,7 +22250,7 @@ class StarTransactionTypePublicPostSearch(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -22273,7 +22278,7 @@ class StarTransactionTypeUnsupported(TlObject, StarTransactionType):
         return "StarTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -22381,7 +22386,7 @@ class StarTransaction(TlObject):
         return "StarTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22445,7 +22450,7 @@ class StarTransactions(TlObject):
         return "StarTransactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22496,7 +22501,7 @@ class TonTransactionTypeFragmentDeposit(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22545,7 +22550,7 @@ class TonTransactionTypeFragmentWithdrawal(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "withdrawal_state": self.withdrawal_state}
 
@@ -22580,7 +22585,7 @@ class TonTransactionTypeSuggestedPostPayment(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -22615,7 +22620,7 @@ class TonTransactionTypeGiftPurchaseOffer(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift}
 
@@ -22657,7 +22662,7 @@ class TonTransactionTypeUpgradedGiftPurchase(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "gift": self.gift}
 
@@ -22720,7 +22725,7 @@ class TonTransactionTypeUpgradedGiftSale(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22761,7 +22766,7 @@ class TonTransactionTypeStakeDiceStake(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -22789,7 +22794,7 @@ class TonTransactionTypeStakeDicePayout(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -22817,7 +22822,7 @@ class TonTransactionTypeUnsupported(TlObject, TonTransactionType):
         return "TonTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -22889,7 +22894,7 @@ class TonTransaction(TlObject):
         return "TonTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22953,7 +22958,7 @@ class TonTransactions(TlObject):
         return "TonTransactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -22997,7 +23002,7 @@ class TonCenterApiRequestTypeGet(TlObject, TonCenterApiRequestType):
         return "TonCenterApiRequestType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "query": self.query}
 
@@ -23032,7 +23037,7 @@ class TonCenterApiRequestTypePost(TlObject, TonCenterApiRequestType):
         return "TonCenterApiRequestType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "payload": self.payload}
 
@@ -23067,7 +23072,7 @@ class TonWalletTransferReceiverUser(TlObject, TonWalletTransferReceiver):
         return "TonWalletTransferReceiver"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "username": self.username}
 
@@ -23102,7 +23107,7 @@ class TonWalletTransferReceiverAddress(TlObject, TonWalletTransferReceiver):
         return "TonWalletTransferReceiver"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "address": self.address}
 
@@ -23142,7 +23147,7 @@ class TonCenterStreamingApiUrl(TlObject):
         return "TonCenterStreamingApiUrl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url, "expires_in": self.expires_in}
 
@@ -23184,7 +23189,7 @@ class WalletBotBalance(TlObject):
         return "WalletBotBalance"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23239,7 +23244,7 @@ class UserTonWalletAddress(TlObject):
         return "UserTonWalletAddress"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23283,7 +23288,7 @@ class UserTonWalletAddresses(TlObject):
         return "UserTonWalletAddresses"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "addresses": self.addresses}
 
@@ -23323,7 +23328,7 @@ class TonWalletOwnershipProofChallenge(TlObject):
         return "TonWalletOwnershipProofChallenge"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "payload": self.payload, "domain": self.domain}
 
@@ -23374,7 +23379,7 @@ class TonWalletOwnershipProof(TlObject):
         return "TonWalletOwnershipProof"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23418,7 +23423,7 @@ class TonWalletSecretPhrase(TlObject):
         return "TonWalletSecretPhrase"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "secret_phrase": self.secret_phrase}
 
@@ -23469,7 +23474,7 @@ class TonWalletGaslessTransfersInfo(TlObject):
         return "TonWalletGaslessTransfersInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23518,7 +23523,7 @@ class CurrencyExchangeRate(TlObject):
         return "CurrencyExchangeRate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "currency": self.currency, "rate": self.rate}
 
@@ -23553,7 +23558,7 @@ class CurrencyExchangeRates(TlObject):
         return "CurrencyExchangeRates"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "rates": self.rates}
 
@@ -23622,7 +23627,7 @@ class OnRampProvider(TlObject):
         return "OnRampProvider"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23672,7 +23677,7 @@ class OnRampProviders(TlObject):
         return "OnRampProviders"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "providers": self.providers}
 
@@ -23707,7 +23712,7 @@ class Currencies(TlObject):
         return "Currencies"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "currencies": self.currencies}
 
@@ -23749,7 +23754,7 @@ class OnRampPaymentMethod(TlObject):
         return "OnRampPaymentMethod"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23819,7 +23824,7 @@ class OnRampPaymentAvailability(TlObject):
         return "OnRampPaymentAvailability"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23895,7 +23900,7 @@ class OnRampPaymentLimits(TlObject):
         return "OnRampPaymentLimits"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -23995,7 +24000,7 @@ class OnRampPaymentQuote(TlObject):
         return "OnRampPaymentQuote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24067,7 +24072,7 @@ class OnRampPaymentSession(TlObject):
         return "OnRampPaymentSession"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24151,7 +24156,7 @@ class TonWalletState(TlObject):
         return "TonWalletState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24208,7 +24213,7 @@ class TonNftAttribute(TlObject):
         return "TonNftAttribute"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24329,7 +24334,7 @@ class TonNft(TlObject):
         return "TonNft"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24400,7 +24405,7 @@ class TonNfts(TlObject):
         return "TonNfts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24449,7 +24454,7 @@ class TonWalletCardSticker(TlObject):
         return "TonWalletCardSticker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "position": self.position, "nft": self.nft}
 
@@ -24506,7 +24511,7 @@ class TonWalletCard(TlObject):
         return "TonWalletCard"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24610,7 +24615,7 @@ class TonWalletStakingInfo(TlObject):
         return "TonWalletStakingInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24692,7 +24697,7 @@ class TonWalletStakingTransaction(TlObject):
         return "TonWalletStakingTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24743,7 +24748,7 @@ class InputTonWalletCardSticker(TlObject):
         return "InputTonWalletCardSticker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24785,7 +24790,7 @@ class UpgradedGiftCollectionNames(TlObject):
         return "UpgradedGiftCollectionNames"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "names": self.names}
 
@@ -24820,7 +24825,7 @@ class TonWalletTransactionStateSucceeded(TlObject, TonWalletTransactionState):
         return "TonWalletTransactionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "tx_hash": self.tx_hash}
 
@@ -24848,7 +24853,7 @@ class TonWalletTransactionStateFailed(TlObject, TonWalletTransactionState):
         return "TonWalletTransactionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -24890,7 +24895,7 @@ class TonWalletTransactionTypeOnRampDeposit(TlObject, TonWalletTransactionType):
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -24954,7 +24959,7 @@ class TonWalletTransactionTypeTransfer(TlObject, TonWalletTransactionType):
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25022,7 +25027,7 @@ class TonWalletTransactionTypeNftTransfer(TlObject, TonWalletTransactionType):
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25084,7 +25089,7 @@ class TonWalletTransactionTypeTelegramGiftTransfer(TlObject, TonWalletTransactio
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25133,7 +25138,7 @@ class TonWalletTransactionTypeTelegramGiftPurchase(TlObject, TonWalletTransactio
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "nft": self.nft, "amount": self.amount}
 
@@ -25173,7 +25178,7 @@ class TonWalletTransactionTypeTelegramGiftSale(TlObject, TonWalletTransactionTyp
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "nft": self.nft, "amount": self.amount}
 
@@ -25230,7 +25235,7 @@ class TonWalletTransactionTypeTelegramGiftListing(TlObject, TonWalletTransaction
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25281,7 +25286,7 @@ class TonWalletTransactionTypeTelegramGiftDelisting(TlObject, TonWalletTransacti
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "nft": self.nft, "amount": self.amount}
 
@@ -25358,7 +25363,7 @@ class TonWalletTransactionTypeTelegramGiftOfferCreation(
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25446,7 +25451,7 @@ class TonWalletTransactionTypeTelegramGiftOfferAcceptance(
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25534,7 +25539,7 @@ class TonWalletTransactionTypeTelegramGiftOfferCancellation(
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25614,7 +25619,7 @@ class TonWalletTransactionTypeTelegramGiftOfferDecline(
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25692,7 +25697,7 @@ class TonWalletTransactionTypeTelegramGiftOfferExpiration(
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -25740,7 +25745,7 @@ class TonWalletTransactionTypeStakingDeposit(TlObject, TonWalletTransactionType)
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "amount": self.amount}
 
@@ -25775,7 +25780,7 @@ class TonWalletTransactionTypeStakingWithdrawal(TlObject, TonWalletTransactionTy
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "amount": self.amount}
 
@@ -25805,7 +25810,7 @@ class TonWalletTransactionTypeStakingWithdrawalRequest(
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -25833,7 +25838,7 @@ class TonWalletTransactionTypeKeyChange(TlObject, TonWalletTransactionType):
         return "TonWalletTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -25939,7 +25944,7 @@ class TonWalletTransaction(TlObject):
         return "TonWalletTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26011,7 +26016,7 @@ class TonWalletTransactions(TlObject):
         return "TonWalletTransactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26055,7 +26060,7 @@ class TonConnectRequestStatePending(TlObject, TonConnectRequestState):
         return "TonConnectRequestState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "expiration_date": self.expiration_date}
 
@@ -26083,7 +26088,7 @@ class TonConnectRequestStateAccepted(TlObject, TonConnectRequestState):
         return "TonConnectRequestState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26111,7 +26116,7 @@ class TonConnectRequestStateRejected(TlObject, TonConnectRequestState):
         return "TonConnectRequestState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26139,7 +26144,7 @@ class TonConnectManifestPending(TlObject, TonConnectManifest):
         return "TonConnectManifest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26190,7 +26195,7 @@ class TonConnectManifestInfo(TlObject, TonConnectManifest):
         return "TonConnectManifest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26227,7 +26232,7 @@ class TonConnectManifestFailed(TlObject, TonConnectManifest):
         return "TonConnectManifest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26255,7 +26260,7 @@ class TonConnectManifestInvalid(TlObject, TonConnectManifest):
         return "TonConnectManifest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26283,7 +26288,7 @@ class TonConnectSessionStatePending(TlObject, TonConnectSessionState):
         return "TonConnectSessionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26311,7 +26316,7 @@ class TonConnectSessionStateReady(TlObject, TonConnectSessionState):
         return "TonConnectSessionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26339,7 +26344,7 @@ class TonConnectSessionStateClosing(TlObject, TonConnectSessionState):
         return "TonConnectSessionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26367,7 +26372,7 @@ class TonConnectSessionStateClosed(TlObject, TonConnectSessionState):
         return "TonConnectSessionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -26402,7 +26407,7 @@ class TonConnectConnectItemAddress(TlObject, TonConnectConnectItem):
         return "TonConnectConnectItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "network": self.network}
 
@@ -26437,7 +26442,7 @@ class TonConnectConnectItemProof(TlObject, TonConnectConnectItem):
         return "TonConnectConnectItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "payload": self.payload}
 
@@ -26482,7 +26487,7 @@ class TonConnectConnectRequest(TlObject):
         return "TonConnectConnectRequest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26546,7 +26551,7 @@ class TonConnectConnectData(TlObject):
         return "TonConnectConnectData"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26640,7 +26645,7 @@ class TonConnectSession(TlObject):
         return "TonConnectSession"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26692,7 +26697,7 @@ class TonConnectSessions(TlObject):
         return "TonConnectSessions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sessions": self.sessions}
 
@@ -26761,7 +26766,7 @@ class TonConnectRequest(TlObject):
         return "TonConnectRequest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26821,7 +26826,7 @@ class TonConnectRequests(TlObject):
         return "TonConnectRequests"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26870,7 +26875,7 @@ class TonConnectChallenge(TlObject):
         return "TonConnectChallenge"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -26912,7 +26917,7 @@ class TonConnectSessionEventId(TlObject):
         return "TonConnectSessionEventId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "event_id": self.event_id}
 
@@ -26963,7 +26968,7 @@ class TonWalletTransferResult(TlObject):
         return "TonWalletTransferResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27007,7 +27012,7 @@ class ActiveStoryStateLive(TlObject, ActiveStoryState):
         return "ActiveStoryState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story_id": self.story_id}
 
@@ -27035,7 +27040,7 @@ class ActiveStoryStateUnread(TlObject, ActiveStoryState):
         return "ActiveStoryState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27063,7 +27068,7 @@ class ActiveStoryStateRead(TlObject, ActiveStoryState):
         return "ActiveStoryState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27091,7 +27096,7 @@ class GiveawayParticipantStatusEligible(TlObject, GiveawayParticipantStatus):
         return "GiveawayParticipantStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27119,7 +27124,7 @@ class GiveawayParticipantStatusParticipating(TlObject, GiveawayParticipantStatus
         return "GiveawayParticipantStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27154,7 +27159,7 @@ class GiveawayParticipantStatusAlreadyWasMember(TlObject, GiveawayParticipantSta
         return "GiveawayParticipantStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "joined_chat_date": self.joined_chat_date}
 
@@ -27189,7 +27194,7 @@ class GiveawayParticipantStatusAdministrator(TlObject, GiveawayParticipantStatus
         return "GiveawayParticipantStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -27224,7 +27229,7 @@ class GiveawayParticipantStatusDisallowedCountry(TlObject, GiveawayParticipantSt
         return "GiveawayParticipantStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_country_code": self.user_country_code}
 
@@ -27280,7 +27285,7 @@ class GiveawayInfoOngoing(TlObject, GiveawayInfo):
         return "GiveawayInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27370,7 +27375,7 @@ class GiveawayInfoCompleted(TlObject, GiveawayInfo):
         return "GiveawayInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27428,7 +27433,7 @@ class GiveawayPrizePremium(TlObject, GiveawayPrize):
         return "GiveawayPrize"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "month_count": self.month_count}
 
@@ -27463,7 +27468,7 @@ class GiveawayPrizeStars(TlObject, GiveawayPrize):
         return "GiveawayPrize"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_count": self.star_count}
 
@@ -27526,7 +27531,7 @@ class LinkPreviewOptions(TlObject):
         return "LinkPreviewOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27602,7 +27607,7 @@ class AccentColor(TlObject):
         return "AccentColor"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27670,7 +27675,7 @@ class ProfileAccentColors(TlObject):
         return "ProfileAccentColors"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27742,7 +27747,7 @@ class ProfileAccentColor(TlObject):
         return "ProfileAccentColor"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -27791,7 +27796,7 @@ class NotificationSettingsScopePrivateChats(TlObject, NotificationSettingsScope)
         return "NotificationSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27819,7 +27824,7 @@ class NotificationSettingsScopeGroupChats(TlObject, NotificationSettingsScope):
         return "NotificationSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27847,7 +27852,7 @@ class NotificationSettingsScopeChannelChats(TlObject, NotificationSettingsScope)
         return "NotificationSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -27980,7 +27985,7 @@ class ChatNotificationSettings(TlObject):
         return "ChatNotificationSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28114,7 +28119,7 @@ class ScopeNotificationSettings(TlObject):
         return "ScopeNotificationSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28167,7 +28172,7 @@ class ReactionNotificationSourceNone(TlObject, ReactionNotificationSource):
         return "ReactionNotificationSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28195,7 +28200,7 @@ class ReactionNotificationSourceContacts(TlObject, ReactionNotificationSource):
         return "ReactionNotificationSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28223,7 +28228,7 @@ class ReactionNotificationSourceAll(TlObject, ReactionNotificationSource):
         return "ReactionNotificationSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28295,7 +28300,7 @@ class ReactionNotificationSettings(TlObject):
         return "ReactionNotificationSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28343,7 +28348,7 @@ class CommunityId(TlObject):
         return "CommunityId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -28378,7 +28383,7 @@ class CommunityPermissions(TlObject):
         return "CommunityPermissions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "can_edit_chat_list": self.can_edit_chat_list}
 
@@ -28441,7 +28446,7 @@ class CommunityAdministratorRights(TlObject):
         return "CommunityAdministratorRights"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28482,7 +28487,7 @@ class CommunityMemberStatusCreator(TlObject, CommunityMemberStatus):
         return "CommunityMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28527,7 +28532,7 @@ class CommunityMemberStatusAdministrator(TlObject, CommunityMemberStatus):
         return "CommunityMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28562,7 +28567,7 @@ class CommunityMemberStatusMember(TlObject, CommunityMemberStatus):
         return "CommunityMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28590,7 +28595,7 @@ class CommunityMemberStatusLeft(TlObject, CommunityMemberStatus):
         return "CommunityMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28618,7 +28623,7 @@ class CommunityMemberStatusBanned(TlObject, CommunityMemberStatus):
         return "CommunityMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -28704,7 +28709,7 @@ class Community(TlObject):
         return "Community"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28774,7 +28779,7 @@ class CommunityChat(TlObject):
         return "CommunityChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28852,7 +28857,7 @@ class CommunityFullInfo(TlObject):
         return "CommunityFullInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -28902,7 +28907,7 @@ class Communities(TlObject):
         return "Communities"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "community_ids": self.community_ids}
 
@@ -28959,7 +28964,7 @@ class CommunityAddChatRequest(TlObject):
         return "CommunityAddChatRequest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29021,7 +29026,7 @@ class CommunityAddChatRequests(TlObject):
         return "CommunityAddChatRequests"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29075,7 +29080,7 @@ class CommunityMemberChats(TlObject):
         return "CommunityMemberChats"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29132,7 +29137,7 @@ class CommunityAdministrator(TlObject):
         return "CommunityAdministrator"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "status": self.status}
 
@@ -29172,7 +29177,7 @@ class CommunityAdministrators(TlObject):
         return "CommunityAdministrators"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "administrators": self.administrators}
 
@@ -29223,7 +29228,7 @@ class CommunityBannedMember(TlObject):
         return "CommunityBannedMember"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29277,7 +29282,7 @@ class CommunityBannedMembers(TlObject):
         return "CommunityBannedMembers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29347,7 +29352,7 @@ class UserRating(TlObject):
         return "UserRating"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29405,7 +29410,7 @@ class RestrictionInfo(TlObject):
         return "RestrictionInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29447,7 +29452,7 @@ class EmojiStatusTypeCustomEmoji(TlObject, EmojiStatusType):
         return "EmojiStatusType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_id": self.custom_emoji_id}
 
@@ -29516,7 +29521,7 @@ class EmojiStatusTypeUpgradedGift(TlObject, EmojiStatusType):
         return "EmojiStatusType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29576,7 +29581,7 @@ class EmojiStatus(TlObject):
         return "EmojiStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29618,7 +29623,7 @@ class EmojiStatuses(TlObject):
         return "EmojiStatuses"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emoji_statuses": self.emoji_statuses}
 
@@ -29653,7 +29658,7 @@ class EmojiStatusCustomEmojis(TlObject):
         return "EmojiStatusCustomEmojis"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_ids": self.custom_emoji_ids}
 
@@ -29716,7 +29721,7 @@ class Usernames(TlObject):
         return "Usernames"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -29937,7 +29942,7 @@ class User(TlObject):
         return "User"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -30067,7 +30072,7 @@ class BotProfileWidget(TlObject):
         return "BotProfileWidget"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -30499,7 +30504,7 @@ class BotInfo(TlObject):
         return "BotInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -30815,7 +30820,7 @@ class UserFullInfo(TlObject):
         return "UserFullInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -30948,7 +30953,7 @@ class Users(TlObject):
         return "Users"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -30997,7 +31002,7 @@ class FoundUsers(TlObject):
         return "FoundUsers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31061,7 +31066,7 @@ class ChatAdministrator(TlObject):
         return "ChatAdministrator"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31109,7 +31114,7 @@ class ChatAdministrators(TlObject):
         return "ChatAdministrators"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "administrators": self.administrators}
 
@@ -31151,7 +31156,7 @@ class ChatMemberStatusCreator(TlObject, ChatMemberStatus):
         return "ChatMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31203,7 +31208,7 @@ class ChatMemberStatusAdministrator(TlObject, ChatMemberStatus):
         return "ChatMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31245,7 +31250,7 @@ class ChatMemberStatusMember(TlObject, ChatMemberStatus):
         return "ChatMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "member_until_date": self.member_until_date}
 
@@ -31296,7 +31301,7 @@ class ChatMemberStatusRestricted(TlObject, ChatMemberStatus):
         return "ChatMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31333,7 +31338,7 @@ class ChatMemberStatusLeft(TlObject, ChatMemberStatus):
         return "ChatMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31368,7 +31373,7 @@ class ChatMemberStatusBanned(TlObject, ChatMemberStatus):
         return "ChatMemberStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "banned_until_date": self.banned_until_date}
 
@@ -31437,7 +31442,7 @@ class ChatMember(TlObject):
         return "ChatMember"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31492,7 +31497,7 @@ class ChatMembers(TlObject):
         return "ChatMembers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -31527,7 +31532,7 @@ class ChatMembersFilterContacts(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31555,7 +31560,7 @@ class ChatMembersFilterAdministrators(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31583,7 +31588,7 @@ class ChatMembersFilterMembers(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31626,7 +31631,7 @@ class ChatMembersFilterMention(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic_id": self.topic_id}
 
@@ -31654,7 +31659,7 @@ class ChatMembersFilterRestricted(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31682,7 +31687,7 @@ class ChatMembersFilterBanned(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31710,7 +31715,7 @@ class ChatMembersFilterBots(TlObject, ChatMembersFilter):
         return "ChatMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31738,7 +31743,7 @@ class SupergroupMembersFilterRecent(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31773,7 +31778,7 @@ class SupergroupMembersFilterContacts(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "query": self.query}
 
@@ -31801,7 +31806,7 @@ class SupergroupMembersFilterAdministrators(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -31836,7 +31841,7 @@ class SupergroupMembersFilterSearch(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "query": self.query}
 
@@ -31871,7 +31876,7 @@ class SupergroupMembersFilterRestricted(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "query": self.query}
 
@@ -31906,7 +31911,7 @@ class SupergroupMembersFilterBanned(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "query": self.query}
 
@@ -31955,7 +31960,7 @@ class SupergroupMembersFilterMention(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "query": self.query, "topic_id": self.topic_id}
 
@@ -31983,7 +31988,7 @@ class SupergroupMembersFilterBots(TlObject, SupergroupMembersFilter):
         return "SupergroupMembersFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32018,7 +32023,7 @@ class ChatJoinResultSuccess(TlObject, ChatJoinResult):
         return "ChatJoinResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -32046,7 +32051,7 @@ class ChatJoinResultRequestSent(TlObject, ChatJoinResult):
         return "ChatJoinResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32088,7 +32093,7 @@ class ChatJoinResultGuardBotApprovalRequired(TlObject, ChatJoinResult):
         return "ChatJoinResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32123,7 +32128,7 @@ class ChatJoinResultDeclined(TlObject, ChatJoinResult):
         return "ChatJoinResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32151,7 +32156,7 @@ class ChatJoinRequestResultApproved(TlObject, ChatJoinRequestResult):
         return "ChatJoinRequestResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32179,7 +32184,7 @@ class ChatJoinRequestResultDeclined(TlObject, ChatJoinRequestResult):
         return "ChatJoinRequestResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32207,7 +32212,7 @@ class ChatJoinRequestResultQueued(TlObject, ChatJoinRequestResult):
         return "ChatJoinRequestResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32324,7 +32329,7 @@ class ChatInviteLink(TlObject):
         return "ChatInviteLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32400,7 +32405,7 @@ class ChatInviteLinks(TlObject):
         return "ChatInviteLinks"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32458,7 +32463,7 @@ class ChatInviteLinkCount(TlObject):
         return "ChatInviteLinkCount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32504,7 +32509,7 @@ class ChatInviteLinkCounts(TlObject):
         return "ChatInviteLinkCounts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link_counts": self.invite_link_counts}
 
@@ -32561,7 +32566,7 @@ class ChatInviteLinkMember(TlObject):
         return "ChatInviteLinkMember"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32617,7 +32622,7 @@ class ChatInviteLinkMembers(TlObject):
         return "ChatInviteLinkMembers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32652,7 +32657,7 @@ class InviteLinkChatTypeBasicGroup(TlObject, InviteLinkChatType):
         return "InviteLinkChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32680,7 +32685,7 @@ class InviteLinkChatTypeSupergroup(TlObject, InviteLinkChatType):
         return "InviteLinkChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32708,7 +32713,7 @@ class InviteLinkChatTypeChannel(TlObject, InviteLinkChatType):
         return "InviteLinkChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -32759,7 +32764,7 @@ class ChatInviteLinkSubscriptionInfo(TlObject):
         return "ChatInviteLinkSubscriptionInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32882,7 +32887,7 @@ class ChatInviteLinkInfo(TlObject):
         return "ChatInviteLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -32958,7 +32963,7 @@ class ChatJoinRequest(TlObject):
         return "ChatJoinRequest"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33012,7 +33017,7 @@ class ChatJoinRequests(TlObject):
         return "ChatJoinRequests"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33061,7 +33066,7 @@ class ChatJoinRequestsInfo(TlObject):
         return "ChatJoinRequestsInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33137,7 +33142,7 @@ class BasicGroup(TlObject):
         return "BasicGroup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33231,7 +33236,7 @@ class BasicGroupFullInfo(TlObject):
         return "BasicGroupFullInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33460,7 +33465,7 @@ class Supergroup(TlObject):
         return "Supergroup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33822,7 +33827,7 @@ class SupergroupFullInfo(TlObject):
         return "SupergroupFullInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -33963,7 +33968,7 @@ class SecretChatStatePending(TlObject, SecretChatState):
         return "SecretChatState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -33991,7 +33996,7 @@ class SecretChatStateReady(TlObject, SecretChatState):
         return "SecretChatState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -34019,7 +34024,7 @@ class SecretChatStateClosed(TlObject, SecretChatState):
         return "SecretChatState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -34091,7 +34096,7 @@ class SecretChat(TlObject):
         return "SecretChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34169,7 +34174,7 @@ class PublicPostSearchLimits(TlObject):
         return "PublicPostSearchLimits"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34217,7 +34222,7 @@ class MessageSenderUser(TlObject, MessageSender):
         return "MessageSender"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -34252,7 +34257,7 @@ class MessageSenderChat(TlObject, MessageSender):
         return "MessageSender"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -34294,7 +34299,7 @@ class MessageSenders(TlObject):
         return "MessageSenders"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34346,7 +34351,7 @@ class ChatMessageSender(TlObject):
         return "ChatMessageSender"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34388,7 +34393,7 @@ class ChatMessageSenders(TlObject):
         return "ChatMessageSenders"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "senders": self.senders}
 
@@ -34433,7 +34438,7 @@ class PollVoter(TlObject):
         return "PollVoter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "voter_id": self.voter_id, "date": self.date}
 
@@ -34478,7 +34483,7 @@ class PollVoters(TlObject):
         return "PollVoters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34520,7 +34525,7 @@ class MessageReadDateRead(TlObject, MessageReadDate):
         return "MessageReadDate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "read_date": self.read_date}
 
@@ -34548,7 +34553,7 @@ class MessageReadDateUnread(TlObject, MessageReadDate):
         return "MessageReadDate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -34576,7 +34581,7 @@ class MessageReadDateTooOld(TlObject, MessageReadDate):
         return "MessageReadDate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -34604,7 +34609,7 @@ class MessageReadDateUserPrivacyRestricted(TlObject, MessageReadDate):
         return "MessageReadDate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -34632,7 +34637,7 @@ class MessageReadDateMyPrivacyRestricted(TlObject, MessageReadDate):
         return "MessageReadDate"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -34672,7 +34677,7 @@ class MessageViewer(TlObject):
         return "MessageViewer"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34714,7 +34719,7 @@ class MessageViewers(TlObject):
         return "MessageViewers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "viewers": self.viewers}
 
@@ -34749,7 +34754,7 @@ class MessageOriginUser(TlObject, MessageOrigin):
         return "MessageOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sender_user_id": self.sender_user_id}
 
@@ -34784,7 +34789,7 @@ class MessageOriginHiddenUser(TlObject, MessageOrigin):
         return "MessageOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sender_name": self.sender_name}
 
@@ -34826,7 +34831,7 @@ class MessageOriginChat(TlObject, MessageOrigin):
         return "MessageOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34884,7 +34889,7 @@ class MessageOriginChannel(TlObject, MessageOrigin):
         return "MessageOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -34962,7 +34967,7 @@ class ForwardSource(TlObject):
         return "ForwardSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35012,7 +35017,7 @@ class ReactionTypeEmoji(TlObject, ReactionType):
         return "ReactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emoji": self.emoji}
 
@@ -35047,7 +35052,7 @@ class ReactionTypeCustomEmoji(TlObject, ReactionType):
         return "ReactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_id": self.custom_emoji_id}
 
@@ -35075,7 +35080,7 @@ class ReactionTypePaid(TlObject, ReactionType):
         return "ReactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -35103,7 +35108,7 @@ class PaidReactionTypeRegular(TlObject, PaidReactionType):
         return "PaidReactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -35131,7 +35136,7 @@ class PaidReactionTypeAnonymous(TlObject, PaidReactionType):
         return "PaidReactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -35166,7 +35171,7 @@ class PaidReactionTypeChat(TlObject, PaidReactionType):
         return "PaidReactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -35229,7 +35234,7 @@ class PaidReactor(TlObject):
         return "PaidReactor"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35287,7 +35292,7 @@ class LiveStoryDonors(TlObject):
         return "LiveStoryDonors"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35355,7 +35360,7 @@ class MessageForwardInfo(TlObject):
         return "MessageForwardInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35410,7 +35415,7 @@ class MessageImportInfo(TlObject):
         return "MessageImportInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35480,7 +35485,7 @@ class MessageReplyInfo(TlObject):
         return "MessageReplyInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35559,7 +35564,7 @@ class MessageReaction(TlObject):
         return "MessageReaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35629,7 +35634,7 @@ class MessageReactions(TlObject):
         return "MessageReactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35697,7 +35702,7 @@ class MessageInteractionInfo(TlObject):
         return "MessageInteractionInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35762,7 +35767,7 @@ class UnreadReaction(TlObject):
         return "UnreadReaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35806,7 +35811,7 @@ class MessageTopicThread(TlObject, MessageTopic):
         return "MessageTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message_thread_id": self.message_thread_id}
 
@@ -35841,7 +35846,7 @@ class MessageTopicForum(TlObject, MessageTopic):
         return "MessageTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "forum_topic_id": self.forum_topic_id}
 
@@ -35876,7 +35881,7 @@ class MessageTopicDirectMessages(TlObject, MessageTopic):
         return "MessageTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35920,7 +35925,7 @@ class MessageTopicSavedMessages(TlObject, MessageTopic):
         return "MessageTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -35968,7 +35973,7 @@ class MessageEffectTypeEmojiReaction(TlObject, MessageEffectType):
         return "MessageEffectType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36010,7 +36015,7 @@ class MessageEffectTypePremiumSticker(TlObject, MessageEffectType):
         return "MessageEffectType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker}
 
@@ -36075,7 +36080,7 @@ class MessageEffect(TlObject):
         return "MessageEffect"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36123,7 +36128,7 @@ class MessageSendingStatePending(TlObject, MessageSendingState):
         return "MessageSendingState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sending_id": self.sending_id}
 
@@ -36198,7 +36203,7 @@ class MessageSendingStateFailed(TlObject, MessageSendingState):
         return "MessageSendingState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36276,7 +36281,7 @@ class TextQuote(TlObject):
         return "TextQuote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36338,7 +36343,7 @@ class InputTextQuote(TlObject):
         return "InputTextQuote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36543,7 +36548,7 @@ class MessageReplyToMessage(TlObject, MessageReplyTo):
         return "MessageReplyTo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36604,7 +36609,7 @@ class MessageReplyToStory(TlObject, MessageReplyTo):
         return "MessageReplyTo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36668,7 +36673,7 @@ class InputMessageReplyToMessage(TlObject, InputMessageReplyTo):
         return "InputMessageReplyTo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36742,7 +36747,7 @@ class InputMessageReplyToExternalMessage(TlObject, InputMessageReplyTo):
         return "InputMessageReplyTo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36797,7 +36802,7 @@ class InputMessageReplyToStory(TlObject, InputMessageReplyTo):
         return "InputMessageReplyTo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36839,7 +36844,7 @@ class InputMessageReplyToEphemeralMessage(TlObject, InputMessageReplyTo):
         return "InputMessageReplyTo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -36884,7 +36889,7 @@ class FactCheck(TlObject):
         return "FactCheck"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37063,7 +37068,7 @@ class EphemeralMessageContent(TlObject):
         return "EphemeralMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37503,7 +37508,7 @@ class Message(TlObject, MessageBoundMethods):
         return "Message"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37636,7 +37641,7 @@ class MessageFullId(TlObject):
         return "MessageFullId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37685,7 +37690,7 @@ class Messages(TlObject):
         return "Messages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37743,7 +37748,7 @@ class FoundMessages(TlObject):
         return "FoundMessages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37803,7 +37808,7 @@ class FoundChatMessages(TlObject):
         return "FoundChatMessages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37869,7 +37874,7 @@ class FoundPublicPosts(TlObject):
         return "FoundPublicPosts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37931,7 +37936,7 @@ class MessagePosition(TlObject):
         return "MessagePosition"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -37985,7 +37990,7 @@ class MessagePositions(TlObject):
         return "MessagePositions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38034,7 +38039,7 @@ class MessageCalendarDay(TlObject):
         return "MessageCalendarDay"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38086,7 +38091,7 @@ class MessageCalendar(TlObject):
         return "MessageCalendar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38128,7 +38133,7 @@ class ChatMessageCounts(TlObject):
         return "ChatMessageCounts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "counts": self.counts}
 
@@ -38179,7 +38184,7 @@ class NewsfeedPosition(TlObject):
         return "NewsfeedPosition"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38230,7 +38235,7 @@ class NewsfeedItemMessage(TlObject, NewsfeedItem):
         return "NewsfeedItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38282,7 +38287,7 @@ class NewsfeedItemMessageAlbum(TlObject, NewsfeedItem):
         return "NewsfeedItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38317,7 +38322,7 @@ class NewsfeedItemInterestCategories(TlObject, NewsfeedItem):
         return "NewsfeedItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -38362,7 +38367,7 @@ class NewsfeedRecommendations(TlObject):
         return "NewsfeedRecommendations"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38411,7 +38416,7 @@ class NewsfeedRecommendation(TlObject):
         return "NewsfeedRecommendation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38475,7 +38480,7 @@ class NewsfeedInterestCategory(TlObject):
         return "NewsfeedInterestCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38531,7 +38536,7 @@ class NewsfeedInterestCategories(TlObject):
         return "NewsfeedInterestCategories"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38611,7 +38616,7 @@ class NewsfeedSettings(TlObject):
         return "NewsfeedSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38678,7 +38683,7 @@ class NewsfeedHiddenChat(TlObject):
         return "NewsfeedHiddenChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38736,7 +38741,7 @@ class NewsfeedHiddenChats(TlObject):
         return "NewsfeedHiddenChats"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -38773,7 +38778,7 @@ class NewsfeedActionShareMessage(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -38801,7 +38806,7 @@ class NewsfeedActionCopyMessageLink(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -38836,7 +38841,7 @@ class NewsfeedActionOpenLink(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_in_app": self.is_in_app}
 
@@ -38900,7 +38905,7 @@ class NewsfeedActionOpenMedia(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_type": self.file_type}
 
@@ -38928,7 +38933,7 @@ class NewsfeedActionOpenChat(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -38956,7 +38961,7 @@ class NewsfeedActionOpenMessage(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -38984,7 +38989,7 @@ class NewsfeedActionOpenInstantView(TlObject, NewsfeedAction):
         return "NewsfeedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39026,7 +39031,7 @@ class BusinessMessage(TlObject):
         return "BusinessMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -39068,7 +39073,7 @@ class BusinessMessages(TlObject):
         return "BusinessMessages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "messages": self.messages}
 
@@ -39096,7 +39101,7 @@ class MessageSourceChatHistory(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39124,7 +39129,7 @@ class MessageSourceMessageThreadHistory(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39152,7 +39157,7 @@ class MessageSourceForumTopicHistory(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39180,7 +39185,7 @@ class MessageSourceDirectMessagesChatTopicHistory(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39208,7 +39213,7 @@ class MessageSourceHistoryPreview(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39236,7 +39241,7 @@ class MessageSourceChatList(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39264,7 +39269,7 @@ class MessageSourceSearch(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39292,7 +39297,7 @@ class MessageSourceChatEventLog(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39320,7 +39325,7 @@ class MessageSourceNotification(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39348,7 +39353,7 @@ class MessageSourceScreenshot(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39376,7 +39381,7 @@ class MessageSourceNewsfeed(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39404,7 +39409,7 @@ class MessageSourceStory(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39432,7 +39437,7 @@ class MessageSourceOther(TlObject, MessageSource):
         return "MessageSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -39479,7 +39484,7 @@ class AdvertisementSponsor(TlObject):
         return "AdvertisementSponsor"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -39692,7 +39697,7 @@ class SponsoredMessage(TlObject):
         return "SponsoredMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -39760,7 +39765,7 @@ class SponsoredMessages(TlObject):
         return "SponsoredMessages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -39818,7 +39823,7 @@ class NewsfeedSponsoredMessages(TlObject):
         return "NewsfeedSponsoredMessages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -39884,7 +39889,7 @@ class SponsoredChat(TlObject):
         return "SponsoredChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -39930,7 +39935,7 @@ class SponsoredChats(TlObject):
         return "SponsoredChats"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chats": self.chats}
 
@@ -40011,7 +40016,7 @@ class VideoMessageAdvertisement(TlObject):
         return "VideoMessageAdvertisement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40081,7 +40086,7 @@ class VideoMessageAdvertisements(TlObject):
         return "VideoMessageAdvertisements"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40130,7 +40135,7 @@ class ReportOption(TlObject):
         return "ReportOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "text": self.text}
 
@@ -40158,7 +40163,7 @@ class ReportSponsoredResultOk(TlObject, ReportSponsoredResult):
         return "ReportSponsoredResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -40186,7 +40191,7 @@ class ReportSponsoredResultFailed(TlObject, ReportSponsoredResult):
         return "ReportSponsoredResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -40228,7 +40233,7 @@ class ReportSponsoredResultOptionRequired(TlObject, ReportSponsoredResult):
         return "ReportSponsoredResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title, "options": self.options}
 
@@ -40256,7 +40261,7 @@ class ReportSponsoredResultAdsHidden(TlObject, ReportSponsoredResult):
         return "ReportSponsoredResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -40284,7 +40289,7 @@ class ReportSponsoredResultPremiumRequired(TlObject, ReportSponsoredResult):
         return "ReportSponsoredResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -40347,7 +40352,7 @@ class FileDownload(TlObject):
         return "FileDownload"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40411,7 +40416,7 @@ class DownloadedFileCounts(TlObject):
         return "DownloadedFileCounts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40471,7 +40476,7 @@ class FoundFileDownloads(TlObject):
         return "FoundFileDownloads"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40525,7 +40530,7 @@ class DraftMessageContentText(TlObject, DraftMessageContent):
         return "DraftMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40567,7 +40572,7 @@ class DraftMessageContentRichMessage(TlObject, DraftMessageContent):
         return "DraftMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -40602,7 +40607,7 @@ class DraftMessageContentInputRichMessage(TlObject, DraftMessageContent):
         return "DraftMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -40661,7 +40666,7 @@ class DraftMessageContentVideoNote(TlObject, DraftMessageContent):
         return "DraftMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40731,7 +40736,7 @@ class DraftMessageContentVoiceNote(TlObject, DraftMessageContent):
         return "DraftMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40814,7 +40819,7 @@ class DraftMessage(TlObject):
         return "DraftMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40862,7 +40867,7 @@ class ChatTypePrivate(TlObject, ChatType):
         return "ChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -40897,7 +40902,7 @@ class ChatTypeBasicGroup(TlObject, ChatType):
         return "ChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "basic_group_id": self.basic_group_id}
 
@@ -40939,7 +40944,7 @@ class ChatTypeSupergroup(TlObject, ChatType):
         return "ChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -40988,7 +40993,7 @@ class ChatTypeSecret(TlObject, ChatType):
         return "ChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41030,7 +41035,7 @@ class ChatFolderIcon(TlObject):
         return "ChatFolderIcon"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -41075,7 +41080,7 @@ class ChatFolderName(TlObject):
         return "ChatFolderName"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41205,7 +41210,7 @@ class ChatFolder(TlObject):
         return "ChatFolder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41307,7 +41312,7 @@ class ChatFolderInfo(TlObject):
         return "ChatFolderInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41373,7 +41378,7 @@ class ChatFolderInviteLink(TlObject):
         return "ChatFolderInviteLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41419,7 +41424,7 @@ class ChatFolderInviteLinks(TlObject):
         return "ChatFolderInviteLinks"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_links": self.invite_links}
 
@@ -41470,7 +41475,7 @@ class ChatFolderInviteLinkInfo(TlObject):
         return "ChatFolderInviteLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41521,7 +41526,7 @@ class RecommendedChatFolder(TlObject):
         return "RecommendedChatFolder"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41565,7 +41570,7 @@ class RecommendedChatFolders(TlObject):
         return "RecommendedChatFolders"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_folders": self.chat_folders}
 
@@ -41618,7 +41623,7 @@ class ArchiveChatListSettings(TlObject):
         return "ArchiveChatListSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41663,7 +41668,7 @@ class ChatListMain(TlObject, ChatList):
         return "ChatList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -41691,7 +41696,7 @@ class ChatListArchive(TlObject, ChatList):
         return "ChatList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -41726,7 +41731,7 @@ class ChatListFolder(TlObject, ChatList):
         return "ChatList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_folder_id": self.chat_folder_id}
 
@@ -41761,7 +41766,7 @@ class ChatLists(TlObject):
         return "ChatLists"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_lists": self.chat_lists}
 
@@ -41789,7 +41794,7 @@ class ChatSourceMtprotoProxy(TlObject, ChatSource):
         return "ChatSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -41829,7 +41834,7 @@ class ChatSourcePublicServiceAnnouncement(TlObject, ChatSource):
         return "ChatSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "type": self.type, "text": self.text}
 
@@ -41888,7 +41893,7 @@ class ChatPosition(TlObject):
         return "ChatPosition"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -41934,7 +41939,7 @@ class ChatAvailableReactionsAll(TlObject, ChatAvailableReactions):
         return "ChatAvailableReactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "max_reaction_count": self.max_reaction_count}
 
@@ -41979,7 +41984,7 @@ class ChatAvailableReactionsSome(TlObject, ChatAvailableReactions):
         return "ChatAvailableReactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42040,7 +42045,7 @@ class SavedMessagesTag(TlObject):
         return "SavedMessagesTag"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42084,7 +42089,7 @@ class SavedMessagesTags(TlObject):
         return "SavedMessagesTags"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "tags": self.tags}
 
@@ -42141,7 +42146,7 @@ class BusinessBotManageBar(TlObject):
         return "BusinessBotManageBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42203,7 +42208,7 @@ class VideoChat(TlObject):
         return "VideoChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42534,7 +42539,7 @@ class Chat(TlObject):
         return "Chat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42675,7 +42680,7 @@ class Chats(TlObject):
         return "Chats"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42733,7 +42738,7 @@ class FailedToAddMember(TlObject):
         return "FailedToAddMember"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42783,7 +42788,7 @@ class FailedToAddMembers(TlObject):
         return "FailedToAddMembers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42831,7 +42836,7 @@ class CreatedBasicGroupChat(TlObject):
         return "CreatedBasicGroupChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -42866,7 +42871,7 @@ class PublicChatTypeHasUsername(TlObject, PublicChatType):
         return "PublicChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -42894,7 +42899,7 @@ class PublicChatTypeIsLocationBased(TlObject, PublicChatType):
         return "PublicChatType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -42957,7 +42962,7 @@ class AccountInfo(TlObject):
         return "AccountInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43005,7 +43010,7 @@ class ChatActionBarReportSpam(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "can_unarchive": self.can_unarchive}
 
@@ -43033,7 +43038,7 @@ class ChatActionBarInviteMembers(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43078,7 +43083,7 @@ class ChatActionBarReportAddBlock(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43113,7 +43118,7 @@ class ChatActionBarAddContact(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43141,7 +43146,7 @@ class ChatActionBarSharePhoneNumber(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43192,7 +43197,7 @@ class ChatActionBarJoinRequest(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43252,7 +43257,7 @@ class ChatActionBarBotInvite(TlObject, ChatActionBar):
         return "ChatActionBar"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43289,7 +43294,7 @@ class ButtonStyleDefault(TlObject, ButtonStyle):
         return "ButtonStyle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43317,7 +43322,7 @@ class ButtonStylePrimary(TlObject, ButtonStyle):
         return "ButtonStyle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43345,7 +43350,7 @@ class ButtonStyleDanger(TlObject, ButtonStyle):
         return "ButtonStyle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43373,7 +43378,7 @@ class ButtonStyleSuccess(TlObject, ButtonStyle):
         return "ButtonStyle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43401,7 +43406,7 @@ class ButtonStyleLink(TlObject, ButtonStyle):
         return "ButtonStyle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43429,7 +43434,7 @@ class KeyboardButtonTypeText(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43457,7 +43462,7 @@ class KeyboardButtonTypeRequestPhoneNumber(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43485,7 +43490,7 @@ class KeyboardButtonTypeRequestLocation(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -43527,7 +43532,7 @@ class KeyboardButtonTypeRequestPoll(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43621,7 +43626,7 @@ class KeyboardButtonTypeRequestUsers(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43753,7 +43758,7 @@ class KeyboardButtonTypeRequestChat(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43833,7 +43838,7 @@ class KeyboardButtonTypeRequestManagedBot(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43877,7 +43882,7 @@ class KeyboardButtonTypeWebApp(TlObject, KeyboardButtonType):
         return "KeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -43947,7 +43952,7 @@ class KeyboardButton(TlObject):
         return "KeyboardButton"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -43993,7 +43998,7 @@ class InlineKeyboardButtonTypeUrl(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -44040,7 +44045,7 @@ class InlineKeyboardButtonTypeLoginUrl(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44084,7 +44089,7 @@ class InlineKeyboardButtonTypeWebApp(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -44119,7 +44124,7 @@ class InlineKeyboardButtonTypeCallback(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -44154,7 +44159,7 @@ class InlineKeyboardButtonTypeCallbackWithPassword(TlObject, InlineKeyboardButto
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -44182,7 +44187,7 @@ class InlineKeyboardButtonTypeCallbackGame(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -44230,7 +44235,7 @@ class InlineKeyboardButtonTypeSwitchInline(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44265,7 +44270,7 @@ class InlineKeyboardButtonTypeBuy(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -44300,7 +44305,7 @@ class InlineKeyboardButtonTypeUser(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -44335,7 +44340,7 @@ class InlineKeyboardButtonTypeCopyText(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -44363,7 +44368,7 @@ class InlineKeyboardButtonTypeDisabled(TlObject, InlineKeyboardButtonType):
         return "InlineKeyboardButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -44403,7 +44408,7 @@ class KeyboardButtonSourceMessage(TlObject, KeyboardButtonSource):
         return "KeyboardButtonSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44452,7 +44457,7 @@ class KeyboardButtonSourceWebApp(TlObject, KeyboardButtonSource):
         return "KeyboardButtonSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44532,7 +44537,7 @@ class InlineKeyboardButton(TlObject):
         return "InlineKeyboardButton"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44578,7 +44583,7 @@ class ReplyMarkupRemoveKeyboard(TlObject, ReplyMarkup):
         return "ReplyMarkup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_personal": self.is_personal}
 
@@ -44623,7 +44628,7 @@ class ReplyMarkupForceReply(TlObject, ReplyMarkup):
         return "ReplyMarkup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44705,7 +44710,7 @@ class ReplyMarkupShowKeyboard(TlObject, ReplyMarkup):
         return "ReplyMarkup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44767,7 +44772,7 @@ class ReplyMarkupInlineKeyboard(TlObject, ReplyMarkup):
         return "ReplyMarkup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44816,7 +44821,7 @@ class LoginUrlInfoOpen(TlObject, LoginUrlInfo):
         return "LoginUrlInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -44880,7 +44885,7 @@ class LoginUrlInfoRequestConfirmation(TlObject, LoginUrlInfo):
         return "LoginUrlInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45032,7 +45037,7 @@ class OauthLinkInfo(TlObject):
         return "OauthLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45140,7 +45145,7 @@ class MessageThreadInfo(TlObject):
         return "MessageThreadInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45183,7 +45188,7 @@ class SavedMessagesTopicTypeMyNotes(TlObject, SavedMessagesTopicType):
         return "SavedMessagesTopicType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -45211,7 +45216,7 @@ class SavedMessagesTopicTypeAuthorHidden(TlObject, SavedMessagesTopicType):
         return "SavedMessagesTopicType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -45246,7 +45251,7 @@ class SavedMessagesTopicTypeSavedFromChat(TlObject, SavedMessagesTopicType):
         return "SavedMessagesTopicType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -45318,7 +45323,7 @@ class SavedMessagesTopic(TlObject):
         return "SavedMessagesTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45438,7 +45443,7 @@ class DirectMessagesChatTopic(TlObject):
         return "DirectMessagesChatTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45507,7 +45512,7 @@ class ForumTopicIcon(TlObject):
         return "ForumTopicIcon"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45613,7 +45618,7 @@ class ForumTopicInfo(TlObject):
         return "ForumTopicInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45743,7 +45748,7 @@ class ForumTopic(TlObject):
         return "ForumTopic"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45833,7 +45838,7 @@ class ForumTopics(TlObject):
         return "ForumTopics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45909,7 +45914,7 @@ class SharedUser(TlObject):
         return "SharedUser"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -45979,7 +45984,7 @@ class SharedChat(TlObject):
         return "SharedChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -46018,7 +46023,7 @@ class BuiltInThemeClassic(TlObject, BuiltInTheme):
         return "BuiltInTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -46046,7 +46051,7 @@ class BuiltInThemeDay(TlObject, BuiltInTheme):
         return "BuiltInTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -46074,7 +46079,7 @@ class BuiltInThemeNight(TlObject, BuiltInTheme):
         return "BuiltInTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -46102,7 +46107,7 @@ class BuiltInThemeTinted(TlObject, BuiltInTheme):
         return "BuiltInTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -46130,7 +46135,7 @@ class BuiltInThemeArctic(TlObject, BuiltInTheme):
         return "BuiltInTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -46213,7 +46218,7 @@ class ThemeSettings(TlObject):
         return "ThemeSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -46289,7 +46294,7 @@ class ProfileShareThemeBackdrop(TlObject):
         return "ProfileShareThemeBackdrop"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -46335,7 +46340,7 @@ class ProfileShareThemeBackdrops(TlObject):
         return "ProfileShareThemeBackdrops"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "backdrops": self.backdrops}
 
@@ -46370,7 +46375,7 @@ class EmojiTypeRegular(TlObject, EmojiType):
         return "EmojiType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emoji": self.emoji}
 
@@ -46405,7 +46410,7 @@ class EmojiTypeCustomEmoji(TlObject, EmojiType):
         return "EmojiType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_id": self.custom_emoji_id}
 
@@ -46456,7 +46461,7 @@ class ProfileShareThemeEmoji(TlObject, ProfileShareTheme):
         return "ProfileShareTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -46500,7 +46505,7 @@ class ProfileShareThemeUpgradedGift(TlObject, ProfileShareTheme):
         return "ProfileShareTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift}
 
@@ -46551,7 +46556,7 @@ class InputProfileShareThemeEmoji(TlObject, InputProfileShareTheme):
         return "InputProfileShareTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -46595,7 +46600,7 @@ class InputProfileShareThemeUpgradedGift(TlObject, InputProfileShareTheme):
         return "InputProfileShareTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "received_gift_id": self.received_gift_id}
 
@@ -46693,7 +46698,7 @@ class InlineButton(TlObject):
         return "InlineButton"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -46737,7 +46742,7 @@ class RichTextPlain(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -46807,7 +46812,7 @@ class RichTextBold(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -46877,7 +46882,7 @@ class RichTextItalic(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -46947,7 +46952,7 @@ class RichTextUnderline(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -47017,7 +47022,7 @@ class RichTextStrikethrough(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -47087,7 +47092,7 @@ class RichTextSpoiler(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -47157,7 +47162,7 @@ class RichTextSubscript(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -47227,7 +47232,7 @@ class RichTextSuperscript(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -47297,7 +47302,7 @@ class RichTextMarked(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -47381,7 +47386,7 @@ class RichTextDateTime(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -47466,7 +47471,7 @@ class RichTextMention(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "username": self.username}
 
@@ -47542,7 +47547,7 @@ class RichTextHashtag(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "hashtag": self.hashtag}
 
@@ -47618,7 +47623,7 @@ class RichTextCashtag(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "cashtag": self.cashtag}
 
@@ -47694,7 +47699,7 @@ class RichTextBankCardNumber(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -47777,7 +47782,7 @@ class RichTextTonAddress(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "address": self.address}
 
@@ -47853,7 +47858,7 @@ class RichTextBotCommand(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -47930,7 +47935,7 @@ class RichTextFixed(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -48006,7 +48011,7 @@ class RichTextMentionName(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "user_id": self.user_id}
 
@@ -48088,7 +48093,7 @@ class RichTextUrl(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48173,7 +48178,7 @@ class RichTextEmailAddress(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48256,7 +48261,7 @@ class RichTextPhoneNumber(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48305,7 +48310,7 @@ class RichTextCustomEmoji(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48363,7 +48368,7 @@ class RichTextIcon(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48407,7 +48412,7 @@ class RichTextMathematicalExpression(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "expression": self.expression}
 
@@ -48442,7 +48447,7 @@ class RichTextButton(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "button": self.button}
 
@@ -48549,7 +48554,7 @@ class RichTextDiff(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "old_text": self.old_text}
 
@@ -48625,7 +48630,7 @@ class RichTextReference(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name, "text": self.text}
 
@@ -48707,7 +48712,7 @@ class RichTextReferenceLink(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48751,7 +48756,7 @@ class RichTextAnchor(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -48833,7 +48838,7 @@ class RichTextAnchorLink(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -48877,7 +48882,7 @@ class RichTexts(TlObject, RichText):
         return "RichText"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "texts": self.texts}
 
@@ -48984,7 +48989,7 @@ class PageBlockCaption(TlObject):
         return "PageBlockCaption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "credit": self.credit}
 
@@ -49053,7 +49058,7 @@ class PageBlockListItem(TlObject):
         return "PageBlockListItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -49131,7 +49136,7 @@ class InputPageBlockListItem(TlObject):
         return "InputPageBlockListItem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -49172,7 +49177,7 @@ class PageBlockHorizontalAlignmentLeft(TlObject, PageBlockHorizontalAlignment):
         return "PageBlockHorizontalAlignment"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -49200,7 +49205,7 @@ class PageBlockHorizontalAlignmentCenter(TlObject, PageBlockHorizontalAlignment)
         return "PageBlockHorizontalAlignment"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -49228,7 +49233,7 @@ class PageBlockHorizontalAlignmentRight(TlObject, PageBlockHorizontalAlignment):
         return "PageBlockHorizontalAlignment"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -49256,7 +49261,7 @@ class PageBlockVerticalAlignmentTop(TlObject, PageBlockVerticalAlignment):
         return "PageBlockVerticalAlignment"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -49284,7 +49289,7 @@ class PageBlockVerticalAlignmentMiddle(TlObject, PageBlockVerticalAlignment):
         return "PageBlockVerticalAlignment"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -49312,7 +49317,7 @@ class PageBlockVerticalAlignmentBottom(TlObject, PageBlockVerticalAlignment):
         return "PageBlockVerticalAlignment"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -49418,7 +49423,7 @@ class PageBlockTableCell(TlObject):
         return "PageBlockTableCell"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -49502,7 +49507,7 @@ class PageBlockRelatedArticle(TlObject):
         return "PageBlockRelatedArticle"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -49587,7 +49592,7 @@ class PageBlockTitle(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title}
 
@@ -49657,7 +49662,7 @@ class PageBlockSubtitle(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subtitle": self.subtitle}
 
@@ -49733,7 +49738,7 @@ class PageBlockAuthorDate(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -49810,7 +49815,7 @@ class PageBlockHeader(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "header": self.header}
 
@@ -49880,7 +49885,7 @@ class PageBlockSubheader(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subheader": self.subheader}
 
@@ -49956,7 +49961,7 @@ class PageBlockSectionHeading(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "size": self.size}
 
@@ -50026,7 +50031,7 @@ class PageBlockKicker(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "kicker": self.kicker}
 
@@ -50096,7 +50101,7 @@ class PageBlockParagraph(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -50172,7 +50177,7 @@ class PageBlockPreformatted(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "language": self.language}
 
@@ -50242,7 +50247,7 @@ class PageBlockFooter(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "footer": self.footer}
 
@@ -50312,7 +50317,7 @@ class PageBlockThinking(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -50340,7 +50345,7 @@ class PageBlockDivider(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -50375,7 +50380,7 @@ class PageBlockMathematicalExpression(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "expression": self.expression}
 
@@ -50410,7 +50415,7 @@ class PageBlockAnchor(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -50445,7 +50450,7 @@ class PageBlockList(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "items": self.items}
 
@@ -50521,7 +50526,7 @@ class PageBlockBlockQuote(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "credit": self.credit}
 
@@ -50597,7 +50602,7 @@ class PageBlockExpandableBlockQuote(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "credit": self.credit}
 
@@ -50704,7 +50709,7 @@ class PageBlockPullQuote(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "credit": self.credit}
 
@@ -50761,7 +50766,7 @@ class PageBlockAnimation(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -50814,7 +50819,7 @@ class PageBlockAudio(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio, "caption": self.caption}
 
@@ -50859,7 +50864,7 @@ class PageBlockDocument(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -50923,7 +50928,7 @@ class PageBlockPhoto(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -50997,7 +51002,7 @@ class PageBlockVideo(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51055,7 +51060,7 @@ class PageBlockVoiceNote(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51137,7 +51142,7 @@ class PageBlockCover(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "cover": self.cover}
 
@@ -51218,7 +51223,7 @@ class PageBlockEmbedded(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51306,7 +51311,7 @@ class PageBlockEmbeddedPost(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51366,7 +51371,7 @@ class PageBlockCollage(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "caption": self.caption}
 
@@ -51414,7 +51419,7 @@ class PageBlockSlideshow(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "caption": self.caption}
 
@@ -51474,7 +51479,7 @@ class PageBlockChatLink(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51579,7 +51584,7 @@ class PageBlockTable(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51674,7 +51679,7 @@ class PageBlockDetails(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51759,7 +51764,7 @@ class PageBlockRelatedArticles(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51829,7 +51834,7 @@ class PageBlockMap(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -51890,7 +51895,7 @@ class PageBlockButtonRow(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "buttons": self.buttons, "align": self.align}
 
@@ -51918,7 +51923,7 @@ class PageBlockUnsupported(TlObject, PageBlock):
         return "PageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -52047,7 +52052,7 @@ class WebPageInstantView(TlObject):
         return "WebPageInstantView"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52097,7 +52102,7 @@ class LinkPreviewAlbumMediaPhoto(TlObject, LinkPreviewAlbumMedia):
         return "LinkPreviewAlbumMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -52132,7 +52137,7 @@ class LinkPreviewAlbumMediaVideo(TlObject, LinkPreviewAlbumMedia):
         return "LinkPreviewAlbumMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "video": self.video}
 
@@ -52177,7 +52182,7 @@ class LinkPreviewTypeAlbum(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "media": self.media, "caption": self.caption}
 
@@ -52212,7 +52217,7 @@ class LinkPreviewTypeAnimation(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "animation": self.animation}
 
@@ -52247,7 +52252,7 @@ class LinkPreviewTypeApp(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -52282,7 +52287,7 @@ class LinkPreviewTypeArticle(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -52317,7 +52322,7 @@ class LinkPreviewTypeAudio(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio}
 
@@ -52366,7 +52371,7 @@ class LinkPreviewTypeBackground(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52401,7 +52406,7 @@ class LinkPreviewTypeBotInvite(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -52436,7 +52441,7 @@ class LinkPreviewTypeChannelBoost(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -52490,7 +52495,7 @@ class LinkPreviewTypeChat(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52534,7 +52539,7 @@ class LinkPreviewTypeDirectMessagesChat(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -52569,7 +52574,7 @@ class LinkPreviewTypeDocument(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "document": self.document}
 
@@ -52638,7 +52643,7 @@ class LinkPreviewTypeEmbeddedAnimationPlayer(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52722,7 +52727,7 @@ class LinkPreviewTypeEmbeddedAudioPlayer(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52806,7 +52811,7 @@ class LinkPreviewTypeEmbeddedVideoPlayer(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52872,7 +52877,7 @@ class LinkPreviewTypeExternalAudio(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52944,7 +52949,7 @@ class LinkPreviewTypeExternalVideo(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -52999,7 +53004,7 @@ class LinkPreviewTypeGiftAuction(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53041,7 +53046,7 @@ class LinkPreviewTypeGiftCollection(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "icons": self.icons}
 
@@ -53069,7 +53074,7 @@ class LinkPreviewTypeGroupCall(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53097,7 +53102,7 @@ class LinkPreviewTypeInvoice(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53139,7 +53144,7 @@ class LinkPreviewTypeLiveStory(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53174,7 +53179,7 @@ class LinkPreviewTypeMessage(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53209,7 +53214,7 @@ class LinkPreviewTypePhoto(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -53237,7 +53242,7 @@ class LinkPreviewTypePremiumGiftCode(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53265,7 +53270,7 @@ class LinkPreviewTypeRequestManagedBot(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53293,7 +53298,7 @@ class LinkPreviewTypeShareableChatFolder(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53328,7 +53333,7 @@ class LinkPreviewTypeSticker(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker}
 
@@ -53363,7 +53368,7 @@ class LinkPreviewTypeStickerSet(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "stickers": self.stickers}
 
@@ -53405,7 +53410,7 @@ class LinkPreviewTypeStory(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53454,7 +53459,7 @@ class LinkPreviewTypeStoryAlbum(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53496,7 +53501,7 @@ class LinkPreviewTypeSupergroupBoost(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -53531,7 +53536,7 @@ class LinkPreviewTypeTextCompositionStyle(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_id": self.custom_emoji_id}
 
@@ -53576,7 +53581,7 @@ class LinkPreviewTypeTheme(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53611,7 +53616,7 @@ class LinkPreviewTypeUnsupported(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -53646,7 +53651,7 @@ class LinkPreviewTypeUpgradedGift(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift": self.gift}
 
@@ -53688,7 +53693,7 @@ class LinkPreviewTypeUser(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo, "is_bot": self.is_bot}
 
@@ -53739,7 +53744,7 @@ class LinkPreviewTypeVideo(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53799,7 +53804,7 @@ class LinkPreviewTypeVideoChat(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -53843,7 +53848,7 @@ class LinkPreviewTypeVideoNote(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "video_note": self.video_note}
 
@@ -53878,7 +53883,7 @@ class LinkPreviewTypeVoiceNote(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "voice_note": self.voice_note}
 
@@ -53913,7 +53918,7 @@ class LinkPreviewTypeWebApp(TlObject, LinkPreviewType):
         return "LinkPreviewType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -54065,7 +54070,7 @@ class LinkPreview(TlObject):
         return "LinkPreview"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54163,7 +54168,7 @@ class CountryInfo(TlObject):
         return "CountryInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54213,7 +54218,7 @@ class Countries(TlObject):
         return "Countries"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "countries": self.countries}
 
@@ -54270,7 +54275,7 @@ class PhoneNumberInfo(TlObject):
         return "PhoneNumberInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54316,7 +54321,7 @@ class CollectibleItemTypeUsername(TlObject, CollectibleItemType):
         return "CollectibleItemType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "username": self.username}
 
@@ -54351,7 +54356,7 @@ class CollectibleItemTypePhoneNumber(TlObject, CollectibleItemType):
         return "CollectibleItemType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "phone_number": self.phone_number}
 
@@ -54420,7 +54425,7 @@ class CollectibleItemInfo(TlObject):
         return "CollectibleItemInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54475,7 +54480,7 @@ class BankCardActionOpenUrl(TlObject):
         return "BankCardActionOpenUrl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "url": self.url}
 
@@ -54520,7 +54525,7 @@ class BankCardInfo(TlObject):
         return "BankCardInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title, "actions": self.actions}
 
@@ -54589,7 +54594,7 @@ class Address(TlObject):
         return "Address"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54661,7 +54666,7 @@ class LocationAddress(TlObject):
         return "LocationAddress"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54712,7 +54717,7 @@ class LabeledPricePart(TlObject):
         return "LabeledPricePart"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "label": self.label, "amount": self.amount}
 
@@ -54837,7 +54842,7 @@ class Invoice(TlObject):
         return "Invoice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54935,7 +54940,7 @@ class OrderInfo(TlObject):
         return "OrderInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -54997,7 +55002,7 @@ class ShippingOption(TlObject):
         return "ShippingOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55046,7 +55051,7 @@ class SavedCredentials(TlObject):
         return "SavedCredentials"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "title": self.title}
 
@@ -55081,7 +55086,7 @@ class InputCredentialsSaved(TlObject, InputCredentials):
         return "InputCredentials"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55126,7 +55131,7 @@ class InputCredentialsNew(TlObject, InputCredentials):
         return "InputCredentials"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55165,7 +55170,7 @@ class InputCredentialsApplePay(TlObject, InputCredentials):
         return "InputCredentials"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -55200,7 +55205,7 @@ class InputCredentialsGooglePay(TlObject, InputCredentials):
         return "InputCredentials"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -55242,7 +55247,7 @@ class PaymentProviderSmartGlocal(TlObject, PaymentProvider):
         return "PaymentProvider"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55306,7 +55311,7 @@ class PaymentProviderStripe(TlObject, PaymentProvider):
         return "PaymentProvider"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55352,7 +55357,7 @@ class PaymentProviderOther(TlObject, PaymentProvider):
         return "PaymentProvider"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -55392,7 +55397,7 @@ class PaymentOption(TlObject):
         return "PaymentOption"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title, "url": self.url}
 
@@ -55476,7 +55481,7 @@ class PaymentFormTypeRegular(TlObject, PaymentFormType):
         return "PaymentFormType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55530,7 +55535,7 @@ class PaymentFormTypeStars(TlObject, PaymentFormType):
         return "PaymentFormType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_count": self.star_count}
 
@@ -55565,7 +55570,7 @@ class PaymentFormTypeStarSubscription(TlObject, PaymentFormType):
         return "PaymentFormType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "pricing": self.pricing}
 
@@ -55625,7 +55630,7 @@ class PaymentForm(TlObject):
         return "PaymentForm"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55681,7 +55686,7 @@ class ValidatedOrderInfo(TlObject):
         return "ValidatedOrderInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55730,7 +55735,7 @@ class PaymentResult(TlObject):
         return "PaymentResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55806,7 +55811,7 @@ class PaymentReceiptTypeRegular(TlObject, PaymentReceiptType):
         return "PaymentReceiptType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55863,7 +55868,7 @@ class PaymentReceiptTypeStars(TlObject, PaymentReceiptType):
         return "PaymentReceiptType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55927,7 +55932,7 @@ class PaymentReceipt(TlObject):
         return "PaymentReceipt"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -55978,7 +55983,7 @@ class InputInvoiceMessage(TlObject, InputInvoice):
         return "InputInvoice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -56020,7 +56025,7 @@ class InputInvoiceName(TlObject, InputInvoice):
         return "InputInvoice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -56066,7 +56071,7 @@ class InputInvoiceTelegram(TlObject, InputInvoice):
         return "InputInvoice"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "purpose": self.purpose}
 
@@ -56123,7 +56128,7 @@ class PaidMediaPreview(TlObject, PaidMedia):
         return "PaidMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -56176,7 +56181,7 @@ class PaidMediaPhoto(TlObject, PaidMedia):
         return "PaidMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo, "video": self.video}
 
@@ -56227,7 +56232,7 @@ class PaidMediaVideo(TlObject, PaidMedia):
         return "PaidMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -56264,7 +56269,7 @@ class PaidMediaUnsupported(TlObject, PaidMedia):
         return "PaidMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56339,7 +56344,7 @@ class GiveawayParameters(TlObject):
         return "GiveawayParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -56396,7 +56401,7 @@ class DatedFile(TlObject):
         return "DatedFile"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file": self.file, "date": self.date}
 
@@ -56424,7 +56429,7 @@ class PassportElementTypePersonalDetails(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56452,7 +56457,7 @@ class PassportElementTypePassport(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56480,7 +56485,7 @@ class PassportElementTypeDriverLicense(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56508,7 +56513,7 @@ class PassportElementTypeIdentityCard(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56536,7 +56541,7 @@ class PassportElementTypeInternalPassport(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56564,7 +56569,7 @@ class PassportElementTypeAddress(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56592,7 +56597,7 @@ class PassportElementTypeUtilityBill(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56620,7 +56625,7 @@ class PassportElementTypeBankStatement(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56648,7 +56653,7 @@ class PassportElementTypeRentalAgreement(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56676,7 +56681,7 @@ class PassportElementTypePassportRegistration(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56704,7 +56709,7 @@ class PassportElementTypeTemporaryRegistration(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56732,7 +56737,7 @@ class PassportElementTypePhoneNumber(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56760,7 +56765,7 @@ class PassportElementTypeEmailAddress(TlObject, PassportElementType):
         return "PassportElementType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -56807,7 +56812,7 @@ class Date(TlObject):
         return "Date"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -56909,7 +56914,7 @@ class PersonalDetails(TlObject):
         return "PersonalDetails"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57001,7 +57006,7 @@ class IdentityDocument(TlObject):
         return "IdentityDocument"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57097,7 +57102,7 @@ class InputIdentityDocument(TlObject):
         return "InputIdentityDocument"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57157,7 +57162,7 @@ class PersonalDocument(TlObject):
         return "PersonalDocument"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57209,7 +57214,7 @@ class InputPersonalDocument(TlObject):
         return "InputPersonalDocument"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57251,7 +57256,7 @@ class PassportElementPersonalDetails(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "personal_details": self.personal_details}
 
@@ -57286,7 +57291,7 @@ class PassportElementPassport(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "passport": self.passport}
 
@@ -57321,7 +57326,7 @@ class PassportElementDriverLicense(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "driver_license": self.driver_license}
 
@@ -57356,7 +57361,7 @@ class PassportElementIdentityCard(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "identity_card": self.identity_card}
 
@@ -57391,7 +57396,7 @@ class PassportElementInternalPassport(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "internal_passport": self.internal_passport}
 
@@ -57426,7 +57431,7 @@ class PassportElementAddress(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "address": self.address}
 
@@ -57461,7 +57466,7 @@ class PassportElementUtilityBill(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "utility_bill": self.utility_bill}
 
@@ -57496,7 +57501,7 @@ class PassportElementBankStatement(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "bank_statement": self.bank_statement}
 
@@ -57531,7 +57536,7 @@ class PassportElementRentalAgreement(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "rental_agreement": self.rental_agreement}
 
@@ -57568,7 +57573,7 @@ class PassportElementPassportRegistration(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57608,7 +57613,7 @@ class PassportElementTemporaryRegistration(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -57646,7 +57651,7 @@ class PassportElementPhoneNumber(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "phone_number": self.phone_number}
 
@@ -57681,7 +57686,7 @@ class PassportElementEmailAddress(TlObject, PassportElement):
         return "PassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "email_address": self.email_address}
 
@@ -57716,7 +57721,7 @@ class InputPassportElementPersonalDetails(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "personal_details": self.personal_details}
 
@@ -57751,7 +57756,7 @@ class InputPassportElementPassport(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "passport": self.passport}
 
@@ -57786,7 +57791,7 @@ class InputPassportElementDriverLicense(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "driver_license": self.driver_license}
 
@@ -57821,7 +57826,7 @@ class InputPassportElementIdentityCard(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "identity_card": self.identity_card}
 
@@ -57858,7 +57863,7 @@ class InputPassportElementInternalPassport(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "internal_passport": self.internal_passport}
 
@@ -57893,7 +57898,7 @@ class InputPassportElementAddress(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "address": self.address}
 
@@ -57928,7 +57933,7 @@ class InputPassportElementUtilityBill(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "utility_bill": self.utility_bill}
 
@@ -57963,7 +57968,7 @@ class InputPassportElementBankStatement(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "bank_statement": self.bank_statement}
 
@@ -58000,7 +58005,7 @@ class InputPassportElementRentalAgreement(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "rental_agreement": self.rental_agreement}
 
@@ -58037,7 +58042,7 @@ class InputPassportElementPassportRegistration(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58077,7 +58082,7 @@ class InputPassportElementTemporaryRegistration(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58115,7 +58120,7 @@ class InputPassportElementPhoneNumber(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "phone_number": self.phone_number}
 
@@ -58150,7 +58155,7 @@ class InputPassportElementEmailAddress(TlObject, InputPassportElement):
         return "InputPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "email_address": self.email_address}
 
@@ -58185,7 +58190,7 @@ class PassportElements(TlObject):
         return "PassportElements"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "elements": self.elements}
 
@@ -58213,7 +58218,7 @@ class PassportElementErrorSourceUnspecified(TlObject, PassportElementErrorSource
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -58248,7 +58253,7 @@ class PassportElementErrorSourceDataField(TlObject, PassportElementErrorSource):
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "field_name": self.field_name}
 
@@ -58276,7 +58281,7 @@ class PassportElementErrorSourceFrontSide(TlObject, PassportElementErrorSource):
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -58304,7 +58309,7 @@ class PassportElementErrorSourceReverseSide(TlObject, PassportElementErrorSource
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -58332,7 +58337,7 @@ class PassportElementErrorSourceSelfie(TlObject, PassportElementErrorSource):
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -58367,7 +58372,7 @@ class PassportElementErrorSourceTranslationFile(TlObject, PassportElementErrorSo
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_index": self.file_index}
 
@@ -58395,7 +58400,7 @@ class PassportElementErrorSourceTranslationFiles(TlObject, PassportElementErrorS
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -58430,7 +58435,7 @@ class PassportElementErrorSourceFile(TlObject, PassportElementErrorSource):
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_index": self.file_index}
 
@@ -58458,7 +58463,7 @@ class PassportElementErrorSourceFiles(TlObject, PassportElementErrorSource):
         return "PassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -58531,7 +58536,7 @@ class PassportElementError(TlObject):
         return "PassportElementError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58610,7 +58615,7 @@ class PassportSuitableElement(TlObject):
         return "PassportSuitableElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58658,7 +58663,7 @@ class PassportRequiredElement(TlObject):
         return "PassportRequiredElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "suitable_elements": self.suitable_elements}
 
@@ -58709,7 +58714,7 @@ class PassportAuthorizationForm(TlObject):
         return "PassportAuthorizationForm"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58763,7 +58768,7 @@ class PassportElementsWithErrors(TlObject):
         return "PassportElementsWithErrors"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58821,7 +58826,7 @@ class EncryptedCredentials(TlObject):
         return "EncryptedCredentials"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58930,7 +58935,7 @@ class EncryptedPassportElement(TlObject):
         return "EncryptedPassportElement"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -58988,7 +58993,7 @@ class InputPassportElementErrorSourceUnspecified(
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "element_hash": self.element_hash}
 
@@ -59032,7 +59037,7 @@ class InputPassportElementErrorSourceDataField(
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -59076,7 +59081,7 @@ class InputPassportElementErrorSourceFrontSide(
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hash": self.file_hash}
 
@@ -59113,7 +59118,7 @@ class InputPassportElementErrorSourceReverseSide(
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hash": self.file_hash}
 
@@ -59148,7 +59153,7 @@ class InputPassportElementErrorSourceSelfie(TlObject, InputPassportElementErrorS
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hash": self.file_hash}
 
@@ -59185,7 +59190,7 @@ class InputPassportElementErrorSourceTranslationFile(
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hash": self.file_hash}
 
@@ -59222,7 +59227,7 @@ class InputPassportElementErrorSourceTranslationFiles(
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hashes": self.file_hashes}
 
@@ -59257,7 +59262,7 @@ class InputPassportElementErrorSourceFile(TlObject, InputPassportElementErrorSou
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hash": self.file_hash}
 
@@ -59292,7 +59297,7 @@ class InputPassportElementErrorSourceFiles(TlObject, InputPassportElementErrorSo
         return "InputPassportElementErrorSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_hashes": self.file_hashes}
 
@@ -59365,7 +59370,7 @@ class InputPassportElementError(TlObject):
         return "InputPassportElementError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -59409,7 +59414,7 @@ class PollMediaAnimation(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "animation": self.animation}
 
@@ -59444,7 +59449,7 @@ class PollMediaAudio(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio}
 
@@ -59479,7 +59484,7 @@ class PollMediaDocument(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "document": self.document}
 
@@ -59521,7 +59526,7 @@ class PollMediaLink(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -59563,7 +59568,7 @@ class PollMediaLocation(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "location": self.location}
 
@@ -59605,7 +59610,7 @@ class PollMediaPhoto(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo, "video": self.video}
 
@@ -59640,7 +59645,7 @@ class PollMediaSticker(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker}
 
@@ -59675,7 +59680,7 @@ class PollMediaVenue(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "venue": self.venue}
 
@@ -59738,7 +59743,7 @@ class PollMediaVideo(TlObject, PollMedia):
         return "PollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -59802,7 +59807,7 @@ class MessageText(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -59846,7 +59851,7 @@ class MessageRichMessage(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -59909,7 +59914,7 @@ class MessageAnimation(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -59964,7 +59969,7 @@ class MessageAudio(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio, "caption": self.caption}
 
@@ -60006,7 +60011,7 @@ class MessageDocument(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60070,7 +60075,7 @@ class MessagePaidMedia(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60150,7 +60155,7 @@ class MessagePhoto(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60207,7 +60212,7 @@ class MessageSticker(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60301,7 +60306,7 @@ class MessageVideo(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60373,7 +60378,7 @@ class MessageVideoNote(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60433,7 +60438,7 @@ class MessageVoiceNote(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60470,7 +60475,7 @@ class MessageExpiredPhoto(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -60498,7 +60503,7 @@ class MessageExpiredVideo(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -60526,7 +60531,7 @@ class MessageExpiredVideoNote(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -60554,7 +60559,7 @@ class MessageExpiredVoiceNote(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -60596,7 +60601,7 @@ class MessageLiveLocation(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60638,7 +60643,7 @@ class MessageLocation(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "location": self.location}
 
@@ -60673,7 +60678,7 @@ class MessageVenue(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "venue": self.venue}
 
@@ -60708,7 +60713,7 @@ class MessageContact(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "contact": self.contact}
 
@@ -60750,7 +60755,7 @@ class MessageAnimatedEmoji(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60820,7 +60825,7 @@ class MessageDice(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -60872,7 +60877,7 @@ class MessageGame(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "game": self.game}
 
@@ -60938,7 +60943,7 @@ class MessagePoll(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61012,7 +61017,7 @@ class MessageStakeDice(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61076,7 +61081,7 @@ class MessageStory(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61184,7 +61189,7 @@ class MessageWidget(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61244,7 +61249,7 @@ class MessageChecklist(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "list": self.list}
 
@@ -61335,7 +61340,7 @@ class MessageInvoice(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61419,7 +61424,7 @@ class MessageCall(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61499,7 +61504,7 @@ class MessageGroupCall(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61556,7 +61561,7 @@ class MessageVideoChatScheduled(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61598,7 +61603,7 @@ class MessageVideoChatStarted(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "group_call_id": self.group_call_id}
 
@@ -61633,7 +61638,7 @@ class MessageVideoChatEnded(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "duration": self.duration}
 
@@ -61675,7 +61680,7 @@ class MessageInviteVideoChatParticipants(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61733,7 +61738,7 @@ class MessagePollOptionAdded(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61793,7 +61798,7 @@ class MessagePollOptionDeleted(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61844,7 +61849,7 @@ class MessageBasicGroupChatCreate(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -61886,7 +61891,7 @@ class MessageSupergroupChatCreate(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title}
 
@@ -61921,7 +61926,7 @@ class MessageChatChangeTitle(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title}
 
@@ -61956,7 +61961,7 @@ class MessageChatChangePhoto(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -61984,7 +61989,7 @@ class MessageChatDeletePhoto(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -62019,7 +62024,7 @@ class MessageChatOwnerLeft(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "new_owner_user_id": self.new_owner_user_id}
 
@@ -62054,7 +62059,7 @@ class MessageChatOwnerChanged(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "new_owner_user_id": self.new_owner_user_id}
 
@@ -62105,7 +62110,7 @@ class MessageChatHasProtectedContentToggled(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -62149,7 +62154,7 @@ class MessageChatHasProtectedContentDisableRequested(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_expired": self.is_expired}
 
@@ -62184,7 +62189,7 @@ class MessageChatAddMembers(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "member_user_ids": self.member_user_ids}
 
@@ -62212,7 +62217,7 @@ class MessageChatJoinByLink(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -62240,7 +62245,7 @@ class MessageChatJoinByRequest(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -62275,7 +62280,7 @@ class MessageChatJoinFromCommunity(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "community_id": self.community_id}
 
@@ -62310,7 +62315,7 @@ class MessageChatDeleteMember(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -62345,7 +62350,7 @@ class MessageChatAddedToCommunity(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "community_id": self.community_id}
 
@@ -62373,7 +62378,7 @@ class MessageChatRemovedFromCommunity(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -62408,7 +62413,7 @@ class MessageChatUpgradeTo(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "supergroup_id": self.supergroup_id}
 
@@ -62450,7 +62455,7 @@ class MessageChatUpgradeFrom(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -62492,7 +62497,7 @@ class MessagePinMessage(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message_id": self.message_id}
 
@@ -62520,7 +62525,7 @@ class MessageScreenshotTaken(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -62571,7 +62576,7 @@ class MessageChatSetBackground(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -62615,7 +62620,7 @@ class MessageChatSetTheme(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "theme": self.theme}
 
@@ -62657,7 +62662,7 @@ class MessageChatSetMessageAutoDeleteTime(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -62699,7 +62704,7 @@ class MessageChatBoost(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "boost_count": self.boost_count}
 
@@ -62750,7 +62755,7 @@ class MessageForumTopicCreated(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -62810,7 +62815,7 @@ class MessageForumTopicEdited(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -62854,7 +62859,7 @@ class MessageForumTopicIsClosedToggled(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_closed": self.is_closed}
 
@@ -62889,7 +62894,7 @@ class MessageForumTopicIsHiddenToggled(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_hidden": self.is_hidden}
 
@@ -62924,7 +62929,7 @@ class MessageSuggestProfilePhoto(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -62959,7 +62964,7 @@ class MessageSuggestBirthdate(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "birthdate": self.birthdate}
 
@@ -62994,7 +62999,7 @@ class MessageCustomServiceAction(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -63045,7 +63050,7 @@ class MessageGameScore(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63096,7 +63101,7 @@ class MessageManagedBotCreated(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63138,7 +63143,7 @@ class MessageBotInvite(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "inviter_user_id": self.inviter_user_id}
 
@@ -63219,7 +63224,7 @@ class MessagePaymentSuccessful(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63331,7 +63336,7 @@ class MessagePaymentSuccessfulBot(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63423,7 +63428,7 @@ class MessagePaymentRefunded(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63531,7 +63536,7 @@ class MessageGiftedPremium(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63659,7 +63664,7 @@ class MessagePremiumGiftCode(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63721,7 +63726,7 @@ class MessageGiveawayCreated(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_count": self.star_count}
 
@@ -63778,7 +63783,7 @@ class MessageGiveaway(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63846,7 +63851,7 @@ class MessageGiveawayCompleted(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -63956,7 +63961,7 @@ class MessageGiveawayWinners(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64072,7 +64077,7 @@ class MessageGiftedStars(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64156,7 +64161,7 @@ class MessageGiftedGrams(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64238,7 +64243,7 @@ class MessageGiveawayPrizeStars(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64328,7 +64333,7 @@ class MessageTonWalletTransfer(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64411,7 +64416,7 @@ class MessageTonConnectRequest(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64577,7 +64582,7 @@ class MessageGift(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64758,7 +64763,7 @@ class MessageUpgradedGift(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64863,7 +64868,7 @@ class MessageRefundedUpgradedGift(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -64934,7 +64939,7 @@ class MessageUpgradedGiftPurchaseOffer(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65002,7 +65007,7 @@ class MessageUpgradedGiftPurchaseOfferRejected(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65101,7 +65106,7 @@ class MessageUpgradedGiftOnChainPurchaseOffer(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65162,7 +65167,7 @@ class MessagePaidMessagesRefunded(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65204,7 +65209,7 @@ class MessagePaidMessagePriceChanged(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65252,7 +65257,7 @@ class MessageDirectMessagePriceChanged(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65287,7 +65292,7 @@ class MessageUnpaidMessagesAllowedByLink(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -65338,7 +65343,7 @@ class MessageChecklistTasksDone(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65392,7 +65397,7 @@ class MessageChecklistTasksAdded(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65444,7 +65449,7 @@ class MessageSuggestedPostApprovalFailed(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65502,7 +65507,7 @@ class MessageSuggestedPostApproved(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65553,7 +65558,7 @@ class MessageSuggestedPostDeclined(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65611,7 +65616,7 @@ class MessageSuggestedPostPaid(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65667,7 +65672,7 @@ class MessageSuggestedPostRefunded(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65702,7 +65707,7 @@ class MessageContactRegistered(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -65744,7 +65749,7 @@ class MessageUsersShared(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65793,7 +65798,7 @@ class MessageChatShared(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat": self.chat, "button_id": self.button_id}
 
@@ -65839,7 +65844,7 @@ class MessageBotWriteAccessAllowed(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "reason": self.reason}
 
@@ -65874,7 +65879,7 @@ class MessageWebAppDataSent(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "button_text": self.button_text}
 
@@ -65914,7 +65919,7 @@ class MessageWebAppDataReceived(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -65953,7 +65958,7 @@ class MessagePassportDataSent(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "types": self.types}
 
@@ -65998,7 +66003,7 @@ class MessagePassportDataReceived(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -66056,7 +66061,7 @@ class MessageProximityAlertTriggered(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -66093,7 +66098,7 @@ class MessageUnsupported(TlObject, MessageContent):
         return "MessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66121,7 +66126,7 @@ class DateTimePartPrecisionNone(TlObject, DateTimePartPrecision):
         return "DateTimePartPrecision"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66149,7 +66154,7 @@ class DateTimePartPrecisionShort(TlObject, DateTimePartPrecision):
         return "DateTimePartPrecision"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66177,7 +66182,7 @@ class DateTimePartPrecisionLong(TlObject, DateTimePartPrecision):
         return "DateTimePartPrecision"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66205,7 +66210,7 @@ class DateTimeFormattingTypeRelative(TlObject, DateTimeFormattingType):
         return "DateTimeFormattingType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66262,7 +66267,7 @@ class DateTimeFormattingTypeAbsolute(TlObject, DateTimeFormattingType):
         return "DateTimeFormattingType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -66299,7 +66304,7 @@ class TextEntityTypeMention(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66327,7 +66332,7 @@ class TextEntityTypeHashtag(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66355,7 +66360,7 @@ class TextEntityTypeCashtag(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66383,7 +66388,7 @@ class TextEntityTypeBotCommand(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66411,7 +66416,7 @@ class TextEntityTypeUrl(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66439,7 +66444,7 @@ class TextEntityTypeEmailAddress(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66467,7 +66472,7 @@ class TextEntityTypePhoneNumber(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66495,7 +66500,7 @@ class TextEntityTypeBankCardNumber(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66523,7 +66528,7 @@ class TextEntityTypeTonAddress(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66551,7 +66556,7 @@ class TextEntityTypeBold(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66579,7 +66584,7 @@ class TextEntityTypeItalic(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66607,7 +66612,7 @@ class TextEntityTypeUnderline(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66635,7 +66640,7 @@ class TextEntityTypeStrikethrough(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66663,7 +66668,7 @@ class TextEntityTypeSpoiler(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66691,7 +66696,7 @@ class TextEntityTypeCode(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66719,7 +66724,7 @@ class TextEntityTypePre(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66754,7 +66759,7 @@ class TextEntityTypePreCode(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "language": self.language}
 
@@ -66782,7 +66787,7 @@ class TextEntityTypeBlockQuote(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66810,7 +66815,7 @@ class TextEntityTypeExpandableBlockQuote(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -66845,7 +66850,7 @@ class TextEntityTypeTextUrl(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -66880,7 +66885,7 @@ class TextEntityTypeMentionName(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -66915,7 +66920,7 @@ class TextEntityTypeCustomEmoji(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "custom_emoji_id": self.custom_emoji_id}
 
@@ -66950,7 +66955,7 @@ class TextEntityTypeMediaTimestamp(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "media_timestamp": self.media_timestamp}
 
@@ -66997,7 +67002,7 @@ class TextEntityTypeDateTime(TlObject, TextEntityType):
         return "TextEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67032,7 +67037,7 @@ class DiffEntityTypeInsert(TlObject, DiffEntityType):
         return "DiffEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -67067,7 +67072,7 @@ class DiffEntityTypeReplace(TlObject, DiffEntityType):
         return "DiffEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "old_text": self.old_text}
 
@@ -67095,7 +67100,7 @@ class DiffEntityTypeDelete(TlObject, DiffEntityType):
         return "DiffEntityType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -67150,7 +67155,7 @@ class InputThumbnail(TlObject):
         return "InputThumbnail"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67232,7 +67237,7 @@ class InputAnimation(TlObject):
         return "InputAnimation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67314,7 +67319,7 @@ class InputAudio(TlObject):
         return "InputAudio"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67382,7 +67387,7 @@ class InputDocument(TlObject):
         return "InputDocument"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67472,7 +67477,7 @@ class InputPhoto(TlObject):
         return "InputPhoto"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67548,7 +67553,7 @@ class InputSticker(TlObject):
         return "InputSticker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67654,7 +67659,7 @@ class InputVideo(TlObject):
         return "InputVideo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67736,7 +67741,7 @@ class InputVideoNote(TlObject):
         return "InputVideoNote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67802,7 +67807,7 @@ class InputVoiceNote(TlObject):
         return "InputVoiceNote"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67854,7 +67859,7 @@ class InputPaidMediaTypePhoto(TlObject, InputPaidMediaType):
         return "InputPaidMediaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "video": self.video}
 
@@ -67915,7 +67920,7 @@ class InputPaidMediaTypeVideo(TlObject, InputPaidMediaType):
         return "InputPaidMediaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -67999,7 +68004,7 @@ class InputPaidMedia(TlObject):
         return "InputPaidMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -68056,7 +68061,7 @@ class MessageSchedulingStateSendAtDate(TlObject, MessageSchedulingState):
         return "MessageSchedulingState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -68091,7 +68096,7 @@ class MessageSchedulingStateSendWhenOnline(TlObject, MessageSchedulingState):
         return "MessageSchedulingState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -68126,7 +68131,7 @@ class MessageSchedulingStateSendWhenVideoProcessed(TlObject, MessageSchedulingSt
         return "MessageSchedulingState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "send_date": self.send_date}
 
@@ -68161,7 +68166,7 @@ class MessageSelfDestructTypeTimer(TlObject, MessageSelfDestructType):
         return "MessageSelfDestructType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "self_destruct_time": self.self_destruct_time}
 
@@ -68189,7 +68194,7 @@ class MessageSelfDestructTypeImmediately(TlObject, MessageSelfDestructType):
         return "MessageSelfDestructType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -68293,7 +68298,7 @@ class MessageSendOptions(TlObject):
         return "MessageSendOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -68379,7 +68384,7 @@ class MessageCopyOptions(TlObject):
         return "MessageCopyOptions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -68425,7 +68430,7 @@ class InputPollMediaAnimation(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "animation": self.animation}
 
@@ -68460,7 +68465,7 @@ class InputPollMediaAudio(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio}
 
@@ -68495,7 +68500,7 @@ class InputPollMediaDocument(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "document": self.document}
 
@@ -68530,7 +68535,7 @@ class InputPollMediaLink(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -68565,7 +68570,7 @@ class InputPollMediaLocation(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "location": self.location}
 
@@ -68600,7 +68605,7 @@ class InputPollMediaPhoto(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -68635,7 +68640,7 @@ class InputPollMediaSticker(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker}
 
@@ -68670,7 +68675,7 @@ class InputPollMediaVenue(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "venue": self.venue}
 
@@ -68705,7 +68710,7 @@ class InputPollMediaVideo(TlObject, InputPollMedia):
         return "InputPollMedia"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "video": self.video}
 
@@ -68781,7 +68786,7 @@ class InputPageBlockSectionHeading(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "size": self.size}
 
@@ -68851,7 +68856,7 @@ class InputPageBlockParagraph(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -68927,7 +68932,7 @@ class InputPageBlockPreformatted(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "language": self.language}
 
@@ -68997,7 +69002,7 @@ class InputPageBlockFooter(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "footer": self.footer}
 
@@ -69067,7 +69072,7 @@ class InputPageBlockThinking(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -69095,7 +69100,7 @@ class InputPageBlockDivider(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -69130,7 +69135,7 @@ class InputPageBlockMathematicalExpression(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "expression": self.expression}
 
@@ -69165,7 +69170,7 @@ class InputPageBlockAnchor(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -69200,7 +69205,7 @@ class InputPageBlockList(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "items": self.items}
 
@@ -69276,7 +69281,7 @@ class InputPageBlockBlockQuote(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "credit": self.credit}
 
@@ -69352,7 +69357,7 @@ class InputPageBlockExpandableBlockQuote(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "credit": self.credit}
 
@@ -69459,7 +69464,7 @@ class InputPageBlockPullQuote(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "credit": self.credit}
 
@@ -69510,7 +69515,7 @@ class InputPageBlockAnimation(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -69564,7 +69569,7 @@ class InputPageBlockAudio(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio, "caption": self.caption}
 
@@ -69609,7 +69614,7 @@ class InputPageBlockDocument(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -69667,7 +69672,7 @@ class InputPageBlockPhoto(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -69727,7 +69732,7 @@ class InputPageBlockVideo(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -69781,7 +69786,7 @@ class InputPageBlockVoiceNote(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -69833,7 +69838,7 @@ class InputPageBlockCollage(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "caption": self.caption}
 
@@ -69881,7 +69886,7 @@ class InputPageBlockSlideshow(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "blocks": self.blocks, "caption": self.caption}
 
@@ -69978,7 +69983,7 @@ class InputPageBlockTable(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70073,7 +70078,7 @@ class InputPageBlockDetails(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70145,7 +70150,7 @@ class InputPageBlockMap(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70206,7 +70211,7 @@ class InputPageBlockButtonRow(TlObject, InputPageBlock):
         return "InputPageBlock"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "buttons": self.buttons, "align": self.align}
 
@@ -70257,7 +70262,7 @@ class InputMessageText(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70311,7 +70316,7 @@ class InputMessageRichMessage(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70375,7 +70380,7 @@ class InputMessageAnimation(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70428,7 +70433,7 @@ class InputMessageAudio(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "audio": self.audio, "caption": self.caption}
 
@@ -70473,7 +70478,7 @@ class InputMessageDocument(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70543,7 +70548,7 @@ class InputMessagePaidMedia(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70621,7 +70626,7 @@ class InputMessagePhoto(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70676,7 +70681,7 @@ class InputMessageSticker(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker, "emoji": self.emoji}
 
@@ -70741,7 +70746,7 @@ class InputMessageVideo(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70801,7 +70806,7 @@ class InputMessageVideoNote(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70861,7 +70866,7 @@ class InputMessageVoiceNote(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -70905,7 +70910,7 @@ class InputMessageLiveLocation(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "location": self.location}
 
@@ -70940,7 +70945,7 @@ class InputMessageLocation(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "location": self.location}
 
@@ -70975,7 +70980,7 @@ class InputMessageVenue(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "venue": self.venue}
 
@@ -71010,7 +71015,7 @@ class InputMessageContact(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "contact": self.contact}
 
@@ -71052,7 +71057,7 @@ class InputMessageDice(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71101,7 +71106,7 @@ class InputMessageGame(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71219,7 +71224,7 @@ class InputMessageInvoice(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71380,7 +71385,7 @@ class InputMessagePoll(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71464,7 +71469,7 @@ class InputMessageStakeDice(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71515,7 +71520,7 @@ class InputMessageStory(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71557,7 +71562,7 @@ class InputMessageChecklist(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "checklist": self.checklist}
 
@@ -71644,7 +71649,7 @@ class InputMessageWidget(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71722,7 +71727,7 @@ class InputMessageSharedWidget(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -71802,7 +71807,7 @@ class InputMessageForwarded(TlObject, InputMessageContent):
         return "InputMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -72092,7 +72097,7 @@ class MessageProperties(TlObject):
         return "MessageProperties"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -72244,7 +72249,7 @@ class PollOptionProperties(TlObject):
         return "PollOptionProperties"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -72287,7 +72292,7 @@ class SearchMessagesFilterEmpty(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72315,7 +72320,7 @@ class SearchMessagesFilterAnimation(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72343,7 +72348,7 @@ class SearchMessagesFilterAudio(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72371,7 +72376,7 @@ class SearchMessagesFilterDocument(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72399,7 +72404,7 @@ class SearchMessagesFilterPhoto(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72427,7 +72432,7 @@ class SearchMessagesFilterPoll(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72455,7 +72460,7 @@ class SearchMessagesFilterVideo(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72483,7 +72488,7 @@ class SearchMessagesFilterVoiceNote(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72511,7 +72516,7 @@ class SearchMessagesFilterPhotoAndVideo(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72539,7 +72544,7 @@ class SearchMessagesFilterUrl(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72567,7 +72572,7 @@ class SearchMessagesFilterChatPhoto(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72595,7 +72600,7 @@ class SearchMessagesFilterVideoNote(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72623,7 +72628,7 @@ class SearchMessagesFilterVoiceAndVideoNote(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72651,7 +72656,7 @@ class SearchMessagesFilterMention(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72679,7 +72684,7 @@ class SearchMessagesFilterUnreadMention(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72707,7 +72712,7 @@ class SearchMessagesFilterUnreadReaction(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72735,7 +72740,7 @@ class SearchMessagesFilterUnreadPollVote(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72763,7 +72768,7 @@ class SearchMessagesFilterFailedToSend(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72791,7 +72796,7 @@ class SearchMessagesFilterPinned(TlObject, SearchMessagesFilter):
         return "SearchMessagesFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72819,7 +72824,7 @@ class SearchMessagesChatTypeFilterPrivate(TlObject, SearchMessagesChatTypeFilter
         return "SearchMessagesChatTypeFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72847,7 +72852,7 @@ class SearchMessagesChatTypeFilterGroup(TlObject, SearchMessagesChatTypeFilter):
         return "SearchMessagesChatTypeFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72875,7 +72880,7 @@ class SearchMessagesChatTypeFilterChannel(TlObject, SearchMessagesChatTypeFilter
         return "SearchMessagesChatTypeFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72910,7 +72915,7 @@ class SearchMessagesChatTypeFilterCommunity(TlObject, SearchMessagesChatTypeFilt
         return "SearchMessagesChatTypeFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "community_id": self.community_id}
 
@@ -72938,7 +72943,7 @@ class SearchChatTypeFilterBot(TlObject, SearchChatTypeFilter):
         return "SearchChatTypeFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72966,7 +72971,7 @@ class SearchChatTypeFilterChannel(TlObject, SearchChatTypeFilter):
         return "SearchChatTypeFilter"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -72994,7 +72999,7 @@ class ChatActionTyping(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73022,7 +73027,7 @@ class ChatActionRecordingVideo(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73057,7 +73062,7 @@ class ChatActionUploadingVideo(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "progress": self.progress}
 
@@ -73085,7 +73090,7 @@ class ChatActionRecordingVoiceNote(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73120,7 +73125,7 @@ class ChatActionUploadingVoiceNote(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "progress": self.progress}
 
@@ -73155,7 +73160,7 @@ class ChatActionUploadingPhoto(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "progress": self.progress}
 
@@ -73190,7 +73195,7 @@ class ChatActionUploadingDocument(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "progress": self.progress}
 
@@ -73218,7 +73223,7 @@ class ChatActionChoosingSticker(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73246,7 +73251,7 @@ class ChatActionChoosingLocation(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73274,7 +73279,7 @@ class ChatActionChoosingContact(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73302,7 +73307,7 @@ class ChatActionStartPlayingGame(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73330,7 +73335,7 @@ class ChatActionRecordingVideoNote(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73365,7 +73370,7 @@ class ChatActionUploadingVideoNote(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "progress": self.progress}
 
@@ -73400,7 +73405,7 @@ class ChatActionWatchingAnimations(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emoji": self.emoji}
 
@@ -73428,7 +73433,7 @@ class ChatActionCancel(TlObject, ChatAction):
         return "ChatAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73456,7 +73461,7 @@ class UserStatusEmpty(TlObject, UserStatus):
         return "UserStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -73491,7 +73496,7 @@ class UserStatusOnline(TlObject, UserStatus):
         return "UserStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "expires": self.expires}
 
@@ -73526,7 +73531,7 @@ class UserStatusOffline(TlObject, UserStatus):
         return "UserStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "was_online": self.was_online}
 
@@ -73561,7 +73566,7 @@ class UserStatusRecently(TlObject, UserStatus):
         return "UserStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -73599,7 +73604,7 @@ class UserStatusLastWeek(TlObject, UserStatus):
         return "UserStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -73637,7 +73642,7 @@ class UserStatusLastMonth(TlObject, UserStatus):
         return "UserStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -73680,7 +73685,7 @@ class EmojiKeyword(TlObject):
         return "EmojiKeyword"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emoji": self.emoji, "keyword": self.keyword}
 
@@ -73715,7 +73720,7 @@ class EmojiKeywords(TlObject):
         return "EmojiKeywords"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emoji_keywords": self.emoji_keywords}
 
@@ -73750,7 +73755,7 @@ class Stickers(TlObject):
         return "Stickers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "stickers": self.stickers}
 
@@ -73785,7 +73790,7 @@ class Emojis(TlObject):
         return "Emojis"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emojis": self.emojis}
 
@@ -73911,7 +73916,7 @@ class StickerSet(TlObject):
         return "StickerSet"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74074,7 +74079,7 @@ class StickerSetInfo(TlObject):
         return "StickerSetInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74153,7 +74158,7 @@ class StickerSets(TlObject):
         return "StickerSets"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74211,7 +74216,7 @@ class TrendingStickerSets(TlObject):
         return "TrendingStickerSets"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74255,7 +74260,7 @@ class EmojiCategorySourceSearch(TlObject, EmojiCategorySource):
         return "EmojiCategorySource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emojis": self.emojis}
 
@@ -74283,7 +74288,7 @@ class EmojiCategorySourcePremium(TlObject, EmojiCategorySource):
         return "EmojiCategorySource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -74340,7 +74345,7 @@ class EmojiCategory(TlObject):
         return "EmojiCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74386,7 +74391,7 @@ class EmojiCategories(TlObject):
         return "EmojiCategories"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "categories": self.categories}
 
@@ -74414,7 +74419,7 @@ class EmojiCategoryTypeDefault(TlObject, EmojiCategoryType):
         return "EmojiCategoryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -74442,7 +74447,7 @@ class EmojiCategoryTypeRegularStickers(TlObject, EmojiCategoryType):
         return "EmojiCategoryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -74470,7 +74475,7 @@ class EmojiCategoryTypeEmojiStatus(TlObject, EmojiCategoryType):
         return "EmojiCategoryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -74498,7 +74503,7 @@ class EmojiCategoryTypeChatPhoto(TlObject, EmojiCategoryType):
         return "EmojiCategoryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -74540,7 +74545,7 @@ class CurrentWeather(TlObject):
         return "CurrentWeather"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74589,7 +74594,7 @@ class StoryAreaTypeLocation(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74631,7 +74636,7 @@ class StoryAreaTypeVenue(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "venue": self.venue}
 
@@ -74691,7 +74696,7 @@ class StoryAreaTypeSuggestedReaction(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74742,7 +74747,7 @@ class StoryAreaTypeMessage(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74784,7 +74789,7 @@ class StoryAreaTypeLink(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -74835,7 +74840,7 @@ class StoryAreaTypeWeather(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -74879,7 +74884,7 @@ class StoryAreaTypeUpgradedGift(TlObject, StoryAreaType):
         return "StoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift_name": self.gift_name}
 
@@ -74931,7 +74936,7 @@ class StoryArea(TlObject):
         return "StoryArea"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "position": self.position, "type": self.type}
 
@@ -74976,7 +74981,7 @@ class InputStoryAreaTypeLocation(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75025,7 +75030,7 @@ class InputStoryAreaTypePreviousVenue(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75086,7 +75091,7 @@ class InputStoryAreaTypeSuggestedReaction(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75135,7 +75140,7 @@ class InputStoryAreaTypeMessage(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75177,7 +75182,7 @@ class InputStoryAreaTypeLink(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -75228,7 +75233,7 @@ class InputStoryAreaTypeWeather(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75272,7 +75277,7 @@ class InputStoryAreaTypeUpgradedGift(TlObject, InputStoryAreaType):
         return "InputStoryAreaType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift_name": self.gift_name}
 
@@ -75324,7 +75329,7 @@ class InputStoryArea(TlObject):
         return "InputStoryArea"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "position": self.position, "type": self.type}
 
@@ -75359,7 +75364,7 @@ class InputStoryAreas(TlObject):
         return "InputStoryAreas"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "areas": self.areas}
 
@@ -75452,7 +75457,7 @@ class StoryVideo(TlObject):
         return "StoryVideo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75503,7 +75508,7 @@ class StoryContentTypePhoto(TlObject, StoryContentType):
         return "StoryContentType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75531,7 +75536,7 @@ class StoryContentTypeVideo(TlObject, StoryContentType):
         return "StoryContentType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75559,7 +75564,7 @@ class StoryContentTypeLive(TlObject, StoryContentType):
         return "StoryContentType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75587,7 +75592,7 @@ class StoryContentTypeUnsupported(TlObject, StoryContentType):
         return "StoryContentType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75622,7 +75627,7 @@ class StoryContentPhoto(TlObject, StoryContent):
         return "StoryContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "photo": self.photo}
 
@@ -75667,7 +75672,7 @@ class StoryContentVideo(TlObject, StoryContent):
         return "StoryContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75716,7 +75721,7 @@ class StoryContentLive(TlObject, StoryContent):
         return "StoryContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75751,7 +75756,7 @@ class StoryContentUnsupported(TlObject, StoryContent):
         return "StoryContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75800,7 +75805,7 @@ class InputStoryContentPhoto(TlObject, InputStoryContent):
         return "InputStoryContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75874,7 +75879,7 @@ class InputStoryContentVideo(TlObject, InputStoryContent):
         return "InputStoryContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -75915,7 +75920,7 @@ class StoryListMain(TlObject, StoryList):
         return "StoryList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75943,7 +75948,7 @@ class StoryListArchive(TlObject, StoryList):
         return "StoryList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -75983,7 +75988,7 @@ class StoryOriginPublicStory(TlObject, StoryOrigin):
         return "StoryOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76025,7 +76030,7 @@ class StoryOriginHiddenUser(TlObject, StoryOrigin):
         return "StoryOrigin"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "poster_name": self.poster_name}
 
@@ -76070,7 +76075,7 @@ class StoryRepostInfo(TlObject):
         return "StoryRepostInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76134,7 +76139,7 @@ class StoryInteractionInfo(TlObject):
         return "StoryInteractionInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76357,7 +76362,7 @@ class Story(TlObject):
         return "Story"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76471,7 +76476,7 @@ class Stories(TlObject):
         return "Stories"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76531,7 +76536,7 @@ class FoundStories(TlObject):
         return "FoundStories"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76597,7 +76602,7 @@ class StoryAlbum(TlObject):
         return "StoryAlbum"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76643,7 +76648,7 @@ class StoryAlbums(TlObject):
         return "StoryAlbums"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "albums": self.albums}
 
@@ -76685,7 +76690,7 @@ class StoryFullId(TlObject):
         return "StoryFullId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76749,7 +76754,7 @@ class StoryInfo(TlObject):
         return "StoryInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76829,7 +76834,7 @@ class ChatActiveStories(TlObject):
         return "ChatActiveStories"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76886,7 +76891,7 @@ class StoryInteractionTypeView(TlObject, StoryInteractionType):
         return "StoryInteractionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -76924,7 +76929,7 @@ class StoryInteractionTypeForward(TlObject, StoryInteractionType):
         return "StoryInteractionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -76959,7 +76964,7 @@ class StoryInteractionTypeRepost(TlObject, StoryInteractionType):
         return "StoryInteractionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story": self.story}
 
@@ -77019,7 +77024,7 @@ class StoryInteraction(TlObject):
         return "StoryInteraction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -77093,7 +77098,7 @@ class StoryInteractions(TlObject):
         return "StoryInteractions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -77304,7 +77309,7 @@ class QuickReplyMessage(TlObject):
         return "QuickReplyMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -77358,7 +77363,7 @@ class QuickReplyMessages(TlObject):
         return "QuickReplyMessages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "messages": self.messages}
 
@@ -77415,7 +77420,7 @@ class QuickReplyShortcut(TlObject):
         return "QuickReplyShortcut"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -77582,7 +77587,7 @@ class WelcomeMessage(TlObject):
         return "WelcomeMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "content": self.content}
 
@@ -77617,7 +77622,7 @@ class PublicForwardMessage(TlObject, PublicForward):
         return "PublicForward"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -77652,7 +77657,7 @@ class PublicForwardStory(TlObject, PublicForward):
         return "PublicForward"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story": self.story}
 
@@ -77703,7 +77708,7 @@ class PublicForwards(TlObject):
         return "PublicForwards"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -77761,7 +77766,7 @@ class BotMediaPreview(TlObject):
         return "BotMediaPreview"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "date": self.date, "content": self.content}
 
@@ -77796,7 +77801,7 @@ class BotMediaPreviews(TlObject):
         return "BotMediaPreviews"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "previews": self.previews}
 
@@ -77841,7 +77846,7 @@ class BotMediaPreviewInfo(TlObject):
         return "BotMediaPreviewInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -77973,7 +77978,7 @@ class ChatBoostLevelFeatures(TlObject):
         return "ChatBoostLevelFeatures"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78131,7 +78136,7 @@ class ChatBoostFeatures(TlObject):
         return "ChatBoostFeatures"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78230,7 +78235,7 @@ class ChatBoostSourceGiftCode(TlObject, ChatBoostSource):
         return "ChatBoostSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78300,7 +78305,7 @@ class ChatBoostSourceGiveaway(TlObject, ChatBoostSource):
         return "ChatBoostSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78348,7 +78353,7 @@ class ChatBoostSourcePremium(TlObject, ChatBoostSource):
         return "ChatBoostSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -78411,7 +78416,7 @@ class PrepaidGiveaway(TlObject):
         return "PrepaidGiveaway"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78517,7 +78522,7 @@ class ChatBoostStatus(TlObject):
         return "ChatBoostStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78606,7 +78611,7 @@ class ChatBoost(TlObject):
         return "ChatBoost"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78670,7 +78675,7 @@ class FoundChatBoosts(TlObject):
         return "FoundChatBoosts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78742,7 +78747,7 @@ class ChatBoostSlot(TlObject):
         return "ChatBoostSlot"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -78790,7 +78795,7 @@ class ChatBoostSlots(TlObject):
         return "ChatBoostSlots"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "slots": self.slots}
 
@@ -78818,7 +78823,7 @@ class ResendCodeReasonUserRequest(TlObject, ResendCodeReason):
         return "ResendCodeReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -78853,7 +78858,7 @@ class ResendCodeReasonVerificationFailed(TlObject, ResendCodeReason):
         return "ResendCodeReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "error_message": self.error_message}
 
@@ -78881,7 +78886,7 @@ class CallDiscardReasonEmpty(TlObject, CallDiscardReason):
         return "CallDiscardReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -78909,7 +78914,7 @@ class CallDiscardReasonMissed(TlObject, CallDiscardReason):
         return "CallDiscardReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -78937,7 +78942,7 @@ class CallDiscardReasonDeclined(TlObject, CallDiscardReason):
         return "CallDiscardReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -78965,7 +78970,7 @@ class CallDiscardReasonDisconnected(TlObject, CallDiscardReason):
         return "CallDiscardReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -78993,7 +78998,7 @@ class CallDiscardReasonHungUp(TlObject, CallDiscardReason):
         return "CallDiscardReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -79028,7 +79033,7 @@ class CallDiscardReasonUpgradeToGroupCall(TlObject, CallDiscardReason):
         return "CallDiscardReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -79091,7 +79096,7 @@ class CallProtocol(TlObject):
         return "CallProtocol"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79146,7 +79151,7 @@ class CallServerTypeTelegramReflector(TlObject, CallServerType):
         return "CallServerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79210,7 +79215,7 @@ class CallServerTypeWebrtc(TlObject, CallServerType):
         return "CallServerType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79284,7 +79289,7 @@ class CallServer(TlObject):
         return "CallServer"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79339,7 +79344,7 @@ class CallPacketRecoveryModel(TlObject):
         return "CallPacketRecoveryModel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "version": self.version, "model": self.model}
 
@@ -79377,7 +79382,7 @@ class CallId(TlObject):
         return "CallId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -79412,7 +79417,7 @@ class GroupCallId(TlObject):
         return "GroupCallId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -79447,7 +79452,7 @@ class InputCallDiscarded(TlObject, InputCall):
         return "InputCall"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "call_id": self.call_id}
 
@@ -79487,7 +79492,7 @@ class InputCallFromMessage(TlObject, InputCall):
         return "InputCall"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79536,7 +79541,7 @@ class CallStatePending(TlObject, CallState):
         return "CallState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79571,7 +79576,7 @@ class CallStateExchangingKeys(TlObject, CallState):
         return "CallState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -79652,7 +79657,7 @@ class CallStateReady(TlObject, CallState):
         return "CallState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79699,7 +79704,7 @@ class CallStateHangingUp(TlObject, CallState):
         return "CallState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -79762,7 +79767,7 @@ class CallStateDiscarded(TlObject, CallState):
         return "CallState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79808,7 +79813,7 @@ class CallStateError(TlObject, CallState):
         return "CallState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "error": self.error}
 
@@ -79865,7 +79870,7 @@ class GroupCallJoinParameters(TlObject):
         return "GroupCallJoinParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -79904,7 +79909,7 @@ class GroupCallVideoQualityThumbnail(TlObject, GroupCallVideoQuality):
         return "GroupCallVideoQuality"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -79932,7 +79937,7 @@ class GroupCallVideoQualityMedium(TlObject, GroupCallVideoQuality):
         return "GroupCallVideoQuality"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -79960,7 +79965,7 @@ class GroupCallVideoQualityFull(TlObject, GroupCallVideoQuality):
         return "GroupCallVideoQuality"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -80011,7 +80016,7 @@ class GroupCallStream(TlObject):
         return "GroupCallStream"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80055,7 +80060,7 @@ class GroupCallStreams(TlObject):
         return "GroupCallStreams"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "streams": self.streams}
 
@@ -80095,7 +80100,7 @@ class RtmpUrl(TlObject):
         return "RtmpUrl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url, "stream_key": self.stream_key}
 
@@ -80140,7 +80145,7 @@ class GroupCallRecentSpeaker(TlObject):
         return "GroupCallRecentSpeaker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80372,7 +80377,7 @@ class GroupCall(TlObject):
         return "GroupCall"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80489,7 +80494,7 @@ class GroupCallVideoSourceGroup(TlObject):
         return "GroupCallVideoSourceGroup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80547,7 +80552,7 @@ class GroupCallParticipantVideoInfo(TlObject):
         return "GroupCallParticipantVideoInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80697,7 +80702,7 @@ class GroupCallParticipant(TlObject):
         return "GroupCallParticipant"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80789,7 +80794,7 @@ class GroupCallParticipants(TlObject):
         return "GroupCallParticipants"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80838,7 +80843,7 @@ class GroupCallInfo(TlObject):
         return "GroupCallInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -80920,7 +80925,7 @@ class GroupCallMessage(TlObject):
         return "GroupCallMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81012,7 +81017,7 @@ class GroupCallMessageLevel(TlObject):
         return "GroupCallMessageLevel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81061,7 +81066,7 @@ class InviteGroupCallParticipantResultUserPrivacyRestricted(
         return "InviteGroupCallParticipantResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81093,7 +81098,7 @@ class InviteGroupCallParticipantResultUserAlreadyParticipant(
         return "InviteGroupCallParticipantResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81123,7 +81128,7 @@ class InviteGroupCallParticipantResultUserWasBanned(
         return "InviteGroupCallParticipantResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81165,7 +81170,7 @@ class InviteGroupCallParticipantResultSuccess(
         return "InviteGroupCallParticipantResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81200,7 +81205,7 @@ class GroupCallDataChannelMain(TlObject, GroupCallDataChannel):
         return "GroupCallDataChannel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81228,7 +81233,7 @@ class GroupCallDataChannelScreenSharing(TlObject, GroupCallDataChannel):
         return "GroupCallDataChannel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81263,7 +81268,7 @@ class InputGroupCallLink(TlObject, InputGroupCall):
         return "InputGroupCall"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link": self.link}
 
@@ -81303,7 +81308,7 @@ class InputGroupCallMessage(TlObject, InputGroupCall):
         return "InputGroupCall"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81338,7 +81343,7 @@ class CallProblemEcho(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81366,7 +81371,7 @@ class CallProblemNoise(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81394,7 +81399,7 @@ class CallProblemInterruptions(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81422,7 +81427,7 @@ class CallProblemDistortedSpeech(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81450,7 +81455,7 @@ class CallProblemSilentLocal(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81478,7 +81483,7 @@ class CallProblemSilentRemote(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81506,7 +81511,7 @@ class CallProblemDropped(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81534,7 +81539,7 @@ class CallProblemDistortedVideo(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81562,7 +81567,7 @@ class CallProblemPixelatedVideo(TlObject, CallProblem):
         return "CallProblem"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81637,7 +81642,7 @@ class Call(TlObject):
         return "Call"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81680,7 +81685,7 @@ class FirebaseAuthenticationSettingsAndroid(TlObject, FirebaseAuthenticationSett
         return "FirebaseAuthenticationSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -81722,7 +81727,7 @@ class FirebaseAuthenticationSettingsIos(TlObject, FirebaseAuthenticationSettings
         return "FirebaseAuthenticationSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81806,7 +81811,7 @@ class PhoneNumberAuthenticationSettings(TlObject):
         return "PhoneNumberAuthenticationSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81887,7 +81892,7 @@ class AddedReaction(TlObject):
         return "AddedReaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -81949,7 +81954,7 @@ class AddedReactions(TlObject):
         return "AddedReactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82006,7 +82011,7 @@ class AvailableReaction(TlObject):
         return "AvailableReaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82085,7 +82090,7 @@ class AvailableReactions(TlObject):
         return "AvailableReactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82193,7 +82198,7 @@ class EmojiReaction(TlObject):
         return "EmojiReaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82246,7 +82251,7 @@ class ReactionUnavailabilityReasonAnonymousAdministrator(
         return "ReactionUnavailabilityReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -82274,7 +82279,7 @@ class ReactionUnavailabilityReasonGuest(TlObject, ReactionUnavailabilityReason):
         return "ReactionUnavailabilityReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -82302,7 +82307,7 @@ class ReactionUnavailabilityReasonRestricted(TlObject, ReactionUnavailabilityRea
         return "ReactionUnavailabilityReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -82337,7 +82342,7 @@ class Animations(TlObject):
         return "Animations"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "animations": self.animations}
 
@@ -82372,7 +82377,7 @@ class DiceStickersRegular(TlObject, DiceStickers):
         return "DiceStickers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker": self.sticker}
 
@@ -82435,7 +82440,7 @@ class DiceStickersSlotMachine(TlObject, DiceStickers):
         return "DiceStickers"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82505,7 +82510,7 @@ class ImportedContact(TlObject):
         return "ImportedContact"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82561,7 +82566,7 @@ class ImportedContacts(TlObject):
         return "ImportedContacts"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82603,7 +82608,7 @@ class SpeechRecognitionResultPending(TlObject, SpeechRecognitionResult):
         return "SpeechRecognitionResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "partial_text": self.partial_text}
 
@@ -82638,7 +82643,7 @@ class SpeechRecognitionResultText(TlObject, SpeechRecognitionResult):
         return "SpeechRecognitionResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -82673,7 +82678,7 @@ class SpeechRecognitionResultError(TlObject, SpeechRecognitionResult):
         return "SpeechRecognitionResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "error": self.error}
 
@@ -82708,7 +82713,7 @@ class SpeechRecognitionLanguages(TlObject):
         return "SpeechRecognitionLanguages"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "language_codes": self.language_codes}
 
@@ -82759,7 +82764,7 @@ class SpeechRecognitionModel(TlObject):
         return "SpeechRecognitionModel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82825,7 +82830,7 @@ class SpeechRecognitionModels(TlObject):
         return "SpeechRecognitionModels"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82909,7 +82914,7 @@ class BusinessConnection(TlObject):
         return "BusinessConnection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -82966,7 +82971,7 @@ class AttachmentMenuBotColor(TlObject):
         return "AttachmentMenuBotColor"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -83144,7 +83149,7 @@ class AttachmentMenuBot(TlObject):
         return "AttachmentMenuBot"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -83228,7 +83233,7 @@ class BotWriteAccessAllowReasonConnectedWebsite(TlObject, BotWriteAccessAllowRea
         return "BotWriteAccessAllowReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "domain_name": self.domain_name}
 
@@ -83258,7 +83263,7 @@ class BotWriteAccessAllowReasonAddedToAttachmentMenu(
         return "BotWriteAccessAllowReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -83293,7 +83298,7 @@ class BotWriteAccessAllowReasonLaunchedWebApp(TlObject, BotWriteAccessAllowReaso
         return "BotWriteAccessAllowReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "web_app": self.web_app}
 
@@ -83321,7 +83326,7 @@ class BotWriteAccessAllowReasonAcceptedRequest(TlObject, BotWriteAccessAllowReas
         return "BotWriteAccessAllowReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -83356,7 +83361,7 @@ class HttpUrl(TlObject):
         return "HttpUrl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -83407,7 +83412,7 @@ class UserLink(TlObject):
         return "UserLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -83473,7 +83478,7 @@ class TargetChatTypes(TlObject):
         return "TargetChatTypes"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -83512,7 +83517,7 @@ class TargetChatCurrent(TlObject, TargetChat):
         return "TargetChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -83547,7 +83552,7 @@ class TargetChatChosen(TlObject, TargetChat):
         return "TargetChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "types": self.types}
 
@@ -83646,7 +83651,7 @@ class TargetChatInternalLink(TlObject, TargetChat):
         return "TargetChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link": self.link}
 
@@ -83774,7 +83779,7 @@ class InputInlineQueryResultAnimation(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -83915,7 +83920,7 @@ class InputInlineQueryResultArticle(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84040,7 +84045,7 @@ class InputInlineQueryResultAudio(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84161,7 +84166,7 @@ class InputInlineQueryResultContact(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84300,7 +84305,7 @@ class InputInlineQueryResultDocument(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84378,7 +84383,7 @@ class InputInlineQueryResultGame(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84503,7 +84508,7 @@ class InputInlineQueryResultLocation(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84640,7 +84645,7 @@ class InputInlineQueryResultPhoto(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84765,7 +84770,7 @@ class InputInlineQueryResultSticker(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -84886,7 +84891,7 @@ class InputInlineQueryResultVenue(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85031,7 +85036,7 @@ class InputInlineQueryResultVideo(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85154,7 +85159,7 @@ class InputInlineQueryResultVoiceNote(TlObject, InputInlineQueryResult):
         return "InputInlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85232,7 +85237,7 @@ class InlineQueryResultArticle(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85296,7 +85301,7 @@ class InlineQueryResultContact(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85362,7 +85367,7 @@ class InlineQueryResultLocation(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85424,7 +85429,7 @@ class InlineQueryResultVenue(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85473,7 +85478,7 @@ class InlineQueryResultGame(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "game": self.game}
 
@@ -85524,7 +85529,7 @@ class InlineQueryResultAnimation(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85573,7 +85578,7 @@ class InlineQueryResultAudio(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "audio": self.audio}
 
@@ -85630,7 +85635,7 @@ class InlineQueryResultDocument(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85698,7 +85703,7 @@ class InlineQueryResultPhoto(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85749,7 +85754,7 @@ class InlineQueryResultSticker(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id, "sticker": self.sticker}
 
@@ -85806,7 +85811,7 @@ class InlineQueryResultVideo(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85868,7 +85873,7 @@ class InlineQueryResultVoiceNote(TlObject, InlineQueryResult):
         return "InlineQueryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -85912,7 +85917,7 @@ class InlineQueryResultsButtonTypeStartBot(TlObject, InlineQueryResultsButtonTyp
         return "InlineQueryResultsButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "parameter": self.parameter}
 
@@ -85947,7 +85952,7 @@ class InlineQueryResultsButtonTypeWebApp(TlObject, InlineQueryResultsButtonType)
         return "InlineQueryResultsButtonType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -85994,7 +85999,7 @@ class InlineQueryResultsButton(TlObject):
         return "InlineQueryResultsButton"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "type": self.type}
 
@@ -86051,7 +86056,7 @@ class InlineQueryResults(TlObject):
         return "InlineQueryResults"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86097,7 +86102,7 @@ class InlineMessageId(TlObject, InlineMessageIdBoundMethods):
         return "InlineMessageId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -86137,7 +86142,7 @@ class PreparedInlineMessageId(TlObject):
         return "PreparedInlineMessageId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86207,7 +86212,7 @@ class PreparedInlineMessage(TlObject):
         return "PreparedInlineMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86251,7 +86256,7 @@ class CallbackQueryPayloadData(TlObject, CallbackQueryPayload):
         return "CallbackQueryPayload"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -86291,7 +86296,7 @@ class CallbackQueryPayloadDataWithPassword(TlObject, CallbackQueryPayload):
         return "CallbackQueryPayload"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "password": self.password, "data": self.data}
 
@@ -86326,7 +86331,7 @@ class CallbackQueryPayloadGame(TlObject, CallbackQueryPayload):
         return "CallbackQueryPayload"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "game_short_name": self.game_short_name}
 
@@ -86377,7 +86382,7 @@ class CallbackQueryAnswer(TlObject):
         return "CallbackQueryAnswer"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86443,7 +86448,7 @@ class WidgetQueryWallet(TlObject):
         return "WidgetQueryWallet"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86489,7 +86494,7 @@ class WidgetQueryTypeData(TlObject, WidgetQueryType):
         return "WidgetQueryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "with_wallet": self.with_wallet}
 
@@ -86531,7 +86536,7 @@ class WidgetQueryTypeSignData(TlObject, WidgetQueryType):
         return "WidgetQueryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86580,7 +86585,7 @@ class WidgetQueryTypeSentTransaction(TlObject, WidgetQueryType):
         return "WidgetQueryType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86619,7 +86624,7 @@ class WidgetQueryAnswer(TlObject):
         return "WidgetQueryAnswer"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -86659,7 +86664,7 @@ class WidgetPublicData(TlObject):
         return "WidgetPublicData"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86701,7 +86706,7 @@ class CustomRequestResult(TlObject):
         return "CustomRequestResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "result": self.result}
 
@@ -86752,7 +86757,7 @@ class GameHighScore(TlObject):
         return "GameHighScore"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86796,7 +86801,7 @@ class GameHighScores(TlObject):
         return "GameHighScores"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "scores": self.scores}
 
@@ -86838,7 +86843,7 @@ class ChatEventMessageEdited(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86890,7 +86895,7 @@ class ChatEventMessageDeleted(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -86936,7 +86941,7 @@ class ChatEventMessagePinned(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -86971,7 +86976,7 @@ class ChatEventMessageUnpinned(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -87006,7 +87011,7 @@ class ChatEventPollStopped(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -87034,7 +87039,7 @@ class ChatEventMemberJoined(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -87079,7 +87084,7 @@ class ChatEventMemberJoinedByInviteLink(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87131,7 +87136,7 @@ class ChatEventMemberJoinedByRequest(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87189,7 +87194,7 @@ class ChatEventMemberInvited(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "status": self.status}
 
@@ -87220,7 +87225,7 @@ class ChatEventMemberLeft(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -87283,7 +87288,7 @@ class ChatEventMemberPromoted(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87355,7 +87360,7 @@ class ChatEventMemberRestricted(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87415,7 +87420,7 @@ class ChatEventMemberTagChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87487,7 +87492,7 @@ class ChatEventMemberSubscriptionExtended(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87545,7 +87550,7 @@ class ChatEventAvailableReactionsChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87597,7 +87602,7 @@ class ChatEventBackgroundChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87646,7 +87651,7 @@ class ChatEventDescriptionChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87698,7 +87703,7 @@ class ChatEventEmojiStatusChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87747,7 +87752,7 @@ class ChatEventLinkedChatChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87799,7 +87804,7 @@ class ChatEventLocationChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87851,7 +87856,7 @@ class ChatEventMessageAutoDeleteTimeChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87911,7 +87916,7 @@ class ChatEventPermissionsChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -87960,7 +87965,7 @@ class ChatEventPhotoChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88012,7 +88017,7 @@ class ChatEventSlowModeDelayChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88061,7 +88066,7 @@ class ChatEventStickerSetChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88110,7 +88115,7 @@ class ChatEventCustomEmojiStickerSetChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88159,7 +88164,7 @@ class ChatEventTitleChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88208,7 +88213,7 @@ class ChatEventUsernameChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88260,7 +88265,7 @@ class ChatEventActiveUsernamesChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88324,7 +88329,7 @@ class ChatEventAccentColorChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88404,7 +88409,7 @@ class ChatEventProfileAccentColorChanged(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88458,7 +88463,7 @@ class ChatEventHasProtectedContentToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88496,7 +88501,7 @@ class ChatEventInvitesToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "can_invite_users": self.can_invite_users}
 
@@ -88531,7 +88536,7 @@ class ChatEventIsAllHistoryAvailableToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88571,7 +88576,7 @@ class ChatEventHasAggressiveAntiSpamEnabledToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88615,7 +88620,7 @@ class ChatEventSignMessagesToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sign_messages": self.sign_messages}
 
@@ -88650,7 +88655,7 @@ class ChatEventShowMessageSenderToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88688,7 +88693,7 @@ class ChatEventAutomaticTranslationToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88736,7 +88741,7 @@ class ChatEventInviteLinkEdited(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88778,7 +88783,7 @@ class ChatEventInviteLinkRevoked(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -88813,7 +88818,7 @@ class ChatEventInviteLinkDeleted(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -88848,7 +88853,7 @@ class ChatEventVideoChatCreated(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "group_call_id": self.group_call_id}
 
@@ -88883,7 +88888,7 @@ class ChatEventVideoChatEnded(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "group_call_id": self.group_call_id}
 
@@ -88918,7 +88923,7 @@ class ChatEventVideoChatMuteNewParticipantsToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -88966,7 +88971,7 @@ class ChatEventVideoChatParticipantIsMutedToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89018,7 +89023,7 @@ class ChatEventVideoChatParticipantVolumeLevelChanged(TlObject, ChatEventAction)
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89060,7 +89065,7 @@ class ChatEventIsForumToggled(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_forum": self.is_forum}
 
@@ -89095,7 +89100,7 @@ class ChatEventForumTopicCreated(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic_info": self.topic_info}
 
@@ -89140,7 +89145,7 @@ class ChatEventForumTopicEdited(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89182,7 +89187,7 @@ class ChatEventForumTopicToggleIsClosed(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic_info": self.topic_info}
 
@@ -89217,7 +89222,7 @@ class ChatEventForumTopicToggleIsHidden(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic_info": self.topic_info}
 
@@ -89252,7 +89257,7 @@ class ChatEventForumTopicDeleted(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic_info": self.topic_info}
 
@@ -89297,7 +89302,7 @@ class ChatEventForumTopicPinned(TlObject, ChatEventAction):
         return "ChatEventAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89414,7 +89419,7 @@ class ChatEvent(TlObject):
         return "ChatEvent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89460,7 +89465,7 @@ class ChatEvents(TlObject):
         return "ChatEvents"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "events": self.events}
 
@@ -89583,7 +89588,7 @@ class ChatEventLogFilters(TlObject):
         return "ChatEventLogFilters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89651,7 +89656,7 @@ class LanguagePackStringValueOrdinary(TlObject, LanguagePackStringValue):
         return "LanguagePackStringValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -89720,7 +89725,7 @@ class LanguagePackStringValuePluralized(TlObject, LanguagePackStringValue):
         return "LanguagePackStringValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -89763,7 +89768,7 @@ class LanguagePackStringValueDeleted(TlObject, LanguagePackStringValue):
         return "LanguagePackStringValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -89811,7 +89816,7 @@ class LanguagePackString(TlObject):
         return "LanguagePackString"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "key": self.key, "value": self.value}
 
@@ -89846,7 +89851,7 @@ class LanguagePackStrings(TlObject):
         return "LanguagePackStrings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "strings": self.strings}
 
@@ -89957,7 +89962,7 @@ class LanguagePackInfo(TlObject):
         return "LanguagePackInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -90021,7 +90026,7 @@ class LocalizationTargetInfo(TlObject):
         return "LocalizationTargetInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "language_packs": self.language_packs}
 
@@ -90049,7 +90054,7 @@ class PremiumLimitTypeSupergroupCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90077,7 +90082,7 @@ class PremiumLimitTypePinnedChatCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90105,7 +90110,7 @@ class PremiumLimitTypeCreatedPublicChatCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90133,7 +90138,7 @@ class PremiumLimitTypeSavedAnimationCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90161,7 +90166,7 @@ class PremiumLimitTypeFavoriteStickerCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90189,7 +90194,7 @@ class PremiumLimitTypeChatFolderCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90217,7 +90222,7 @@ class PremiumLimitTypeChatFolderChosenChatCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90245,7 +90250,7 @@ class PremiumLimitTypePinnedArchivedChatCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90273,7 +90278,7 @@ class PremiumLimitTypePinnedSavedMessagesTopicCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90301,7 +90306,7 @@ class PremiumLimitTypeMessageTextLength(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90329,7 +90334,7 @@ class PremiumLimitTypeCaptionLength(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90357,7 +90362,7 @@ class PremiumLimitTypeBioLength(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90385,7 +90390,7 @@ class PremiumLimitTypeChatFolderInviteLinkCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90413,7 +90418,7 @@ class PremiumLimitTypeShareableChatFolderCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90441,7 +90446,7 @@ class PremiumLimitTypeActiveStoryCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90469,7 +90474,7 @@ class PremiumLimitTypeWeeklyPostedStoryCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90497,7 +90502,7 @@ class PremiumLimitTypeMonthlyPostedStoryCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90525,7 +90530,7 @@ class PremiumLimitTypeStoryCaptionLength(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90553,7 +90558,7 @@ class PremiumLimitTypeStorySuggestedReactionAreaCount(TlObject, PremiumLimitType
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90581,7 +90586,7 @@ class PremiumLimitTypeSimilarChatCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90609,7 +90614,7 @@ class PremiumLimitTypeOwnedBotCount(TlObject, PremiumLimitType):
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90637,7 +90642,7 @@ class PremiumLimitTypeCustomTextCompositionStyleCount(TlObject, PremiumLimitType
         return "PremiumLimitType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90665,7 +90670,7 @@ class PremiumFeatureIncreasedLimits(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90693,7 +90698,7 @@ class PremiumFeatureIncreasedUploadFileSize(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90721,7 +90726,7 @@ class PremiumFeatureImprovedDownloadSpeed(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90749,7 +90754,7 @@ class PremiumFeatureVoiceRecognition(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90777,7 +90782,7 @@ class PremiumFeatureDisabledAds(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90805,7 +90810,7 @@ class PremiumFeatureUniqueReactions(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90833,7 +90838,7 @@ class PremiumFeatureUniqueStickers(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90861,7 +90866,7 @@ class PremiumFeatureCustomEmoji(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90889,7 +90894,7 @@ class PremiumFeatureAdvancedChatManagement(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90917,7 +90922,7 @@ class PremiumFeatureProfileBadge(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90945,7 +90950,7 @@ class PremiumFeatureEmojiStatus(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -90973,7 +90978,7 @@ class PremiumFeatureAnimatedProfilePhoto(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91001,7 +91006,7 @@ class PremiumFeatureForumTopicIcon(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91029,7 +91034,7 @@ class PremiumFeatureAppIcons(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91057,7 +91062,7 @@ class PremiumFeatureRealTimeChatTranslation(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91085,7 +91090,7 @@ class PremiumFeatureUpgradedStories(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91113,7 +91118,7 @@ class PremiumFeatureChatBoost(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91141,7 +91146,7 @@ class PremiumFeatureAccentColor(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91169,7 +91174,7 @@ class PremiumFeatureBackgroundForBoth(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91197,7 +91202,7 @@ class PremiumFeatureSavedMessagesTags(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91225,7 +91230,7 @@ class PremiumFeatureMessagePrivacy(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91253,7 +91258,7 @@ class PremiumFeatureLastSeenTimes(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91281,7 +91286,7 @@ class PremiumFeatureBusiness(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91309,7 +91314,7 @@ class PremiumFeatureMessageEffects(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91337,7 +91342,7 @@ class PremiumFeatureChecklists(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91365,7 +91370,7 @@ class PremiumFeaturePaidMessages(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91393,7 +91398,7 @@ class PremiumFeatureProtectPrivateChatContent(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91421,7 +91426,7 @@ class PremiumFeatureTextComposition(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91449,7 +91454,7 @@ class PremiumFeatureRichMessages(TlObject, PremiumFeature):
         return "PremiumFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91477,7 +91482,7 @@ class BusinessFeatureLocation(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91505,7 +91510,7 @@ class BusinessFeatureOpeningHours(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91533,7 +91538,7 @@ class BusinessFeatureQuickReplies(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91561,7 +91566,7 @@ class BusinessFeatureGreetingMessage(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91589,7 +91594,7 @@ class BusinessFeatureAwayMessage(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91617,7 +91622,7 @@ class BusinessFeatureAccountLinks(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91645,7 +91650,7 @@ class BusinessFeatureStartPage(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91673,7 +91678,7 @@ class BusinessFeatureBots(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91701,7 +91706,7 @@ class BusinessFeatureEmojiStatus(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91729,7 +91734,7 @@ class BusinessFeatureChatFolderTags(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91757,7 +91762,7 @@ class BusinessFeatureUpgradedStories(TlObject, BusinessFeature):
         return "BusinessFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91785,7 +91790,7 @@ class PremiumStoryFeaturePriorityOrder(TlObject, PremiumStoryFeature):
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91813,7 +91818,7 @@ class PremiumStoryFeatureStealthMode(TlObject, PremiumStoryFeature):
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91841,7 +91846,7 @@ class PremiumStoryFeaturePermanentViewsHistory(TlObject, PremiumStoryFeature):
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91869,7 +91874,7 @@ class PremiumStoryFeatureCustomExpirationDuration(TlObject, PremiumStoryFeature)
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91897,7 +91902,7 @@ class PremiumStoryFeatureSaveStories(TlObject, PremiumStoryFeature):
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91925,7 +91930,7 @@ class PremiumStoryFeatureLinksAndFormatting(TlObject, PremiumStoryFeature):
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -91953,7 +91958,7 @@ class PremiumStoryFeatureVideoQuality(TlObject, PremiumStoryFeature):
         return "PremiumStoryFeature"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -92026,7 +92031,7 @@ class PremiumLimit(TlObject):
         return "PremiumLimit"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92146,7 +92151,7 @@ class PremiumFeatures(TlObject):
         return "PremiumFeatures"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92190,7 +92195,7 @@ class BusinessFeatures(TlObject):
         return "BusinessFeatures"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "features": self.features}
 
@@ -92251,7 +92256,7 @@ class PremiumSourceLimitExceeded(TlObject, PremiumSource):
         return "PremiumSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "limit_type": self.limit_type}
 
@@ -92319,7 +92324,7 @@ class PremiumSourceFeature(TlObject, PremiumSource):
         return "PremiumSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "feature": self.feature}
 
@@ -92369,7 +92374,7 @@ class PremiumSourceBusinessFeature(TlObject, PremiumSource):
         return "PremiumSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "feature": self.feature}
 
@@ -92415,7 +92420,7 @@ class PremiumSourceStoryFeature(TlObject, PremiumSource):
         return "PremiumSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "feature": self.feature}
 
@@ -92450,7 +92455,7 @@ class PremiumSourceLink(TlObject, PremiumSource):
         return "PremiumSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "referrer": self.referrer}
 
@@ -92478,7 +92483,7 @@ class PremiumSourceSettings(TlObject, PremiumSource):
         return "PremiumSource"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -92552,7 +92557,7 @@ class PremiumFeaturePromotionAnimation(TlObject):
         return "PremiumFeaturePromotionAnimation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92615,7 +92620,7 @@ class BusinessFeaturePromotionAnimation(TlObject):
         return "BusinessFeaturePromotionAnimation"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92679,7 +92684,7 @@ class PremiumState(TlObject):
         return "PremiumState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92732,7 +92737,7 @@ class StorePaymentPurposePremiumSubscription(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92796,7 +92801,7 @@ class StorePaymentPurposePremiumGift(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92870,7 +92875,7 @@ class StorePaymentPurposePremiumGiftCodes(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -92934,7 +92939,7 @@ class StorePaymentPurposePremiumGiveaway(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93006,7 +93011,7 @@ class StorePaymentPurposeStarGiveaway(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93076,7 +93081,7 @@ class StorePaymentPurposeStars(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93144,7 +93149,7 @@ class StorePaymentPurposeGiftedStars(TlObject, StorePaymentPurpose):
         return "StorePaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93190,7 +93195,7 @@ class StoreTransactionAppStore(TlObject, StoreTransaction):
         return "StoreTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "receipt": self.receipt}
 
@@ -93241,7 +93246,7 @@ class StoreTransactionGooglePlay(TlObject, StoreTransaction):
         return "StoreTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93313,7 +93318,7 @@ class TelegramPaymentPurposePremiumGift(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93395,7 +93400,7 @@ class TelegramPaymentPurposePremiumGiftCodes(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93473,7 +93478,7 @@ class TelegramPaymentPurposePremiumGiveaway(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93543,7 +93548,7 @@ class TelegramPaymentPurposeStars(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93611,7 +93616,7 @@ class TelegramPaymentPurposeGiftedStars(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93685,7 +93690,7 @@ class TelegramPaymentPurposeStarGiveaway(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93733,7 +93738,7 @@ class TelegramPaymentPurposeJoinChat(TlObject, TelegramPaymentPurpose):
         return "TelegramPaymentPurpose"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -93773,7 +93778,7 @@ class DeviceTokenFirebaseCloudMessaging(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token, "encrypt": self.encrypt}
 
@@ -93815,7 +93820,7 @@ class DeviceTokenApplePush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93873,7 +93878,7 @@ class DeviceTokenApplePushVoIP(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -93917,7 +93922,7 @@ class DeviceTokenWindowsPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "access_token": self.access_token}
 
@@ -93952,7 +93957,7 @@ class DeviceTokenMicrosoftPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "channel_uri": self.channel_uri}
 
@@ -93987,7 +93992,7 @@ class DeviceTokenMicrosoftPushVoIP(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "channel_uri": self.channel_uri}
 
@@ -94038,7 +94043,7 @@ class DeviceTokenWebPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94082,7 +94087,7 @@ class DeviceTokenSimplePush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "endpoint": self.endpoint}
 
@@ -94117,7 +94122,7 @@ class DeviceTokenUbuntuPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token}
 
@@ -94152,7 +94157,7 @@ class DeviceTokenBlackBerryPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token}
 
@@ -94187,7 +94192,7 @@ class DeviceTokenTizenPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "reg_id": self.reg_id}
 
@@ -94227,7 +94232,7 @@ class DeviceTokenHuaweiPush(TlObject, DeviceToken):
         return "DeviceToken"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token, "encrypt": self.encrypt}
 
@@ -94262,7 +94267,7 @@ class PushReceiverId(TlObject):
         return "PushReceiverId"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "id": self.id}
 
@@ -94297,7 +94302,7 @@ class BackgroundFillSolid(TlObject, BackgroundFill):
         return "BackgroundFill"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "color": self.color}
 
@@ -94348,7 +94353,7 @@ class BackgroundFillGradient(TlObject, BackgroundFill):
         return "BackgroundFill"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94392,7 +94397,7 @@ class BackgroundFillFreeformGradient(TlObject, BackgroundFill):
         return "BackgroundFill"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "colors": self.colors}
 
@@ -94434,7 +94439,7 @@ class BackgroundTypeWallpaper(TlObject, BackgroundType):
         return "BackgroundType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94501,7 +94506,7 @@ class BackgroundTypePattern(TlObject, BackgroundType):
         return "BackgroundType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94554,7 +94559,7 @@ class BackgroundTypeFill(TlObject, BackgroundType):
         return "BackgroundType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "fill": self.fill}
 
@@ -94589,7 +94594,7 @@ class BackgroundTypeChatTheme(TlObject, BackgroundType):
         return "BackgroundType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "theme_name": self.theme_name}
 
@@ -94632,7 +94637,7 @@ class InputBackgroundLocal(TlObject, InputBackground):
         return "InputBackground"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "background": self.background}
 
@@ -94667,7 +94672,7 @@ class InputBackgroundRemote(TlObject, InputBackground):
         return "InputBackground"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "background_id": self.background_id}
 
@@ -94702,7 +94707,7 @@ class InputBackgroundPrevious(TlObject, InputBackground):
         return "InputBackground"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message_id": self.message_id}
 
@@ -94753,7 +94758,7 @@ class EmojiChatTheme(TlObject):
         return "EmojiChatTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94813,7 +94818,7 @@ class GiftChatTheme(TlObject):
         return "GiftChatTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94864,7 +94869,7 @@ class GiftChatThemes(TlObject):
         return "GiftChatThemes"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -94906,7 +94911,7 @@ class ChatThemeEmoji(TlObject, ChatTheme):
         return "ChatTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -94941,7 +94946,7 @@ class ChatThemeGift(TlObject, ChatTheme):
         return "ChatTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gift_theme": self.gift_theme}
 
@@ -94976,7 +94981,7 @@ class InputChatThemeEmoji(TlObject, InputChatTheme):
         return "InputChatTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -95011,7 +95016,7 @@ class InputChatThemeGift(TlObject, InputChatTheme):
         return "InputChatTheme"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -95062,7 +95067,7 @@ class TimeZone(TlObject):
         return "TimeZone"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -95106,7 +95111,7 @@ class TimeZones(TlObject):
         return "TimeZones"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "time_zones": self.time_zones}
 
@@ -95141,7 +95146,7 @@ class Hashtags(TlObject):
         return "Hashtags"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "hashtags": self.hashtags}
 
@@ -95176,7 +95181,7 @@ class CanPostStoryResultOk(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story_count": self.story_count}
 
@@ -95204,7 +95209,7 @@ class CanPostStoryResultPremiumNeeded(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95232,7 +95237,7 @@ class CanPostStoryResultBoostNeeded(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95260,7 +95265,7 @@ class CanPostStoryResultActiveStoryLimitExceeded(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95295,7 +95300,7 @@ class CanPostStoryResultWeeklyLimitExceeded(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "retry_after": self.retry_after}
 
@@ -95330,7 +95335,7 @@ class CanPostStoryResultMonthlyLimitExceeded(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "retry_after": self.retry_after}
 
@@ -95365,7 +95370,7 @@ class CanPostStoryResultLiveStoryIsActive(TlObject, CanPostStoryResult):
         return "CanPostStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story_id": self.story_id}
 
@@ -95400,7 +95405,7 @@ class StartLiveStoryResultOk(TlObject, StartLiveStoryResult):
         return "StartLiveStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story": self.story}
 
@@ -95446,7 +95451,7 @@ class StartLiveStoryResultFail(TlObject, StartLiveStoryResult):
         return "StartLiveStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "error_type": self.error_type}
 
@@ -95474,7 +95479,7 @@ class CanTransferOwnershipResultOk(TlObject, CanTransferOwnershipResult):
         return "CanTransferOwnershipResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95502,7 +95507,7 @@ class CanTransferOwnershipResultPasswordNeeded(TlObject, CanTransferOwnershipRes
         return "CanTransferOwnershipResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95537,7 +95542,7 @@ class CanTransferOwnershipResultPasswordTooFresh(TlObject, CanTransferOwnershipR
         return "CanTransferOwnershipResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "retry_after": self.retry_after}
 
@@ -95572,7 +95577,7 @@ class CanTransferOwnershipResultSessionTooFresh(TlObject, CanTransferOwnershipRe
         return "CanTransferOwnershipResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "retry_after": self.retry_after}
 
@@ -95600,7 +95605,7 @@ class CheckChatUsernameResultOk(TlObject, CheckChatUsernameResult):
         return "CheckChatUsernameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95628,7 +95633,7 @@ class CheckChatUsernameResultUsernameInvalid(TlObject, CheckChatUsernameResult):
         return "CheckChatUsernameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95656,7 +95661,7 @@ class CheckChatUsernameResultUsernameOccupied(TlObject, CheckChatUsernameResult)
         return "CheckChatUsernameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95684,7 +95689,7 @@ class CheckChatUsernameResultUsernamePurchasable(TlObject, CheckChatUsernameResu
         return "CheckChatUsernameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95712,7 +95717,7 @@ class CheckChatUsernameResultPublicChatsTooMany(TlObject, CheckChatUsernameResul
         return "CheckChatUsernameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95740,7 +95745,7 @@ class CheckChatUsernameResultPublicGroupsUnavailable(TlObject, CheckChatUsername
         return "CheckChatUsernameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95768,7 +95773,7 @@ class CheckStickerSetNameResultOk(TlObject, CheckStickerSetNameResult):
         return "CheckStickerSetNameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95796,7 +95801,7 @@ class CheckStickerSetNameResultNameInvalid(TlObject, CheckStickerSetNameResult):
         return "CheckStickerSetNameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95824,7 +95829,7 @@ class CheckStickerSetNameResultNameOccupied(TlObject, CheckStickerSetNameResult)
         return "CheckStickerSetNameResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95852,7 +95857,7 @@ class ResetPasswordResultOk(TlObject, ResetPasswordResult):
         return "ResetPasswordResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -95887,7 +95892,7 @@ class ResetPasswordResultPending(TlObject, ResetPasswordResult):
         return "ResetPasswordResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "pending_reset_date": self.pending_reset_date}
 
@@ -95922,7 +95927,7 @@ class ResetPasswordResultDeclined(TlObject, ResetPasswordResult):
         return "ResetPasswordResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "retry_date": self.retry_date}
 
@@ -95957,7 +95962,7 @@ class MessageFileTypePrivate(TlObject, MessageFileType):
         return "MessageFileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -95992,7 +95997,7 @@ class MessageFileTypeGroup(TlObject, MessageFileType):
         return "MessageFileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title}
 
@@ -96020,7 +96025,7 @@ class MessageFileTypeUnknown(TlObject, MessageFileType):
         return "MessageFileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -96055,7 +96060,7 @@ class PushMessageContentHidden(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_pinned": self.is_pinned}
 
@@ -96106,7 +96111,7 @@ class PushMessageContentAnimation(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96157,7 +96162,7 @@ class PushMessageContentAudio(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96206,7 +96211,7 @@ class PushMessageContentContact(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name, "is_pinned": self.is_pinned}
 
@@ -96241,7 +96246,7 @@ class PushMessageContentContactRegistered(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "as_premium_account": self.as_premium_account}
 
@@ -96283,7 +96288,7 @@ class PushMessageContentDocument(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96332,7 +96337,7 @@ class PushMessageContentGame(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96387,7 +96392,7 @@ class PushMessageContentGameScore(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96438,7 +96443,7 @@ class PushMessageContentInvoice(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96484,7 +96489,7 @@ class PushMessageContentLocation(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96533,7 +96538,7 @@ class PushMessageContentPaidMedia(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96597,7 +96602,7 @@ class PushMessageContentPhoto(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96659,7 +96664,7 @@ class PushMessageContentPoll(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96703,7 +96708,7 @@ class PushMessageContentPremiumGiftCode(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "month_count": self.month_count}
 
@@ -96754,7 +96759,7 @@ class PushMessageContentGiveaway(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96814,7 +96819,7 @@ class PushMessageContentTonWalletTransfer(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96858,7 +96863,7 @@ class PushMessageContentTonConnectRequest(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "dapp_name": self.dapp_name}
 
@@ -96900,7 +96905,7 @@ class PushMessageContentGift(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96952,7 +96957,7 @@ class PushMessageContentUpgradedGift(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -96987,7 +96992,7 @@ class PushMessageContentScreenshotTaken(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97038,7 +97043,7 @@ class PushMessageContentSticker(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97089,7 +97094,7 @@ class PushMessageContentStory(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97138,7 +97143,7 @@ class PushMessageContentText(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text, "is_pinned": self.is_pinned}
 
@@ -97180,7 +97185,7 @@ class PushMessageContentChecklist(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97241,7 +97246,7 @@ class PushMessageContentVideo(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97294,7 +97299,7 @@ class PushMessageContentVideoNote(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97343,7 +97348,7 @@ class PushMessageContentVoiceNote(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97378,7 +97383,7 @@ class PushMessageContentBasicGroupChatCreate(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97406,7 +97411,7 @@ class PushMessageContentVideoChatStarted(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97434,7 +97439,7 @@ class PushMessageContentVideoChatEnded(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97469,7 +97474,7 @@ class PushMessageContentInviteVideoChatParticipants(TlObject, PushMessageContent
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_current_user": self.is_current_user}
 
@@ -97520,7 +97525,7 @@ class PushMessageContentChatAddMembers(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97557,7 +97562,7 @@ class PushMessageContentChatChangePhoto(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97592,7 +97597,7 @@ class PushMessageContentChatChangeTitle(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title}
 
@@ -97627,7 +97632,7 @@ class PushMessageContentChatSetBackground(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_same": self.is_same}
 
@@ -97662,7 +97667,7 @@ class PushMessageContentChatSetTheme(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -97713,7 +97718,7 @@ class PushMessageContentChatDeleteMember(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -97750,7 +97755,7 @@ class PushMessageContentChatJoinByLink(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97778,7 +97783,7 @@ class PushMessageContentChatJoinByRequest(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97813,7 +97818,7 @@ class PushMessageContentRecurringPayment(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "amount": self.amount}
 
@@ -97841,7 +97846,7 @@ class PushMessageContentSuggestProfilePhoto(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97869,7 +97874,7 @@ class PushMessageContentSuggestBirthdate(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -97904,7 +97909,7 @@ class PushMessageContentProximityAlertTriggered(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "distance": self.distance}
 
@@ -97939,7 +97944,7 @@ class PushMessageContentChecklistTasksAdded(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "task_count": self.task_count}
 
@@ -97974,7 +97979,7 @@ class PushMessageContentChecklistTasksDone(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "task_count": self.task_count}
 
@@ -98009,7 +98014,7 @@ class PushMessageContentPollOptionAdded(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -98044,7 +98049,7 @@ class PushMessageContentMessageForwards(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "total_count": self.total_count}
 
@@ -98107,7 +98112,7 @@ class PushMessageContentMediaAlbum(TlObject, PushMessageContent):
         return "PushMessageContent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98162,7 +98167,7 @@ class NotificationTypeNewMessage(TlObject, NotificationType):
         return "NotificationType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98197,7 +98202,7 @@ class NotificationTypeNewSecretChat(TlObject, NotificationType):
         return "NotificationType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -98232,7 +98237,7 @@ class NotificationTypeNewCall(TlObject, NotificationType):
         return "NotificationType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "call_id": self.call_id}
 
@@ -98343,7 +98348,7 @@ class NotificationTypeNewPushMessage(TlObject, NotificationType):
         return "NotificationType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98384,7 +98389,7 @@ class NotificationGroupTypeMessages(TlObject, NotificationGroupType):
         return "NotificationGroupType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -98412,7 +98417,7 @@ class NotificationGroupTypeMentions(TlObject, NotificationGroupType):
         return "NotificationGroupType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -98440,7 +98445,7 @@ class NotificationGroupTypeSecretChat(TlObject, NotificationGroupType):
         return "NotificationGroupType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -98468,7 +98473,7 @@ class NotificationGroupTypeCalls(TlObject, NotificationGroupType):
         return "NotificationGroupType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -98537,7 +98542,7 @@ class NotificationSound(TlObject):
         return "NotificationSound"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98589,7 +98594,7 @@ class NotificationSounds(TlObject):
         return "NotificationSounds"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98653,7 +98658,7 @@ class Notification(TlObject):
         return "Notification"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98731,7 +98736,7 @@ class NotificationGroup(TlObject):
         return "NotificationGroup"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98799,7 +98804,7 @@ class Proxy(TlObject):
         return "Proxy"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -98843,7 +98848,7 @@ class OptionValueBoolean(TlObject, OptionValue):
         return "OptionValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -98871,7 +98876,7 @@ class OptionValueEmpty(TlObject, OptionValue):
         return "OptionValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -98906,7 +98911,7 @@ class OptionValueInteger(TlObject, OptionValue):
         return "OptionValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -98941,7 +98946,7 @@ class OptionValueString(TlObject, OptionValue):
         return "OptionValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -98992,7 +98997,7 @@ class JsonObjectMember(TlObject):
         return "JsonObjectMember"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "key": self.key, "value": self.value}
 
@@ -99020,7 +99025,7 @@ class JsonValueNull(TlObject, JsonValue):
         return "JsonValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99055,7 +99060,7 @@ class JsonValueBoolean(TlObject, JsonValue):
         return "JsonValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -99090,7 +99095,7 @@ class JsonValueNumber(TlObject, JsonValue):
         return "JsonValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -99125,7 +99130,7 @@ class JsonValueString(TlObject, JsonValue):
         return "JsonValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -99160,7 +99165,7 @@ class JsonValueArray(TlObject, JsonValue):
         return "JsonValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "values": self.values}
 
@@ -99195,7 +99200,7 @@ class JsonValueObject(TlObject, JsonValue):
         return "JsonValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "members": self.members}
 
@@ -99230,7 +99235,7 @@ class StoryPrivacySettingsEveryone(TlObject, StoryPrivacySettings):
         return "StoryPrivacySettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "except_user_ids": self.except_user_ids}
 
@@ -99265,7 +99270,7 @@ class StoryPrivacySettingsContacts(TlObject, StoryPrivacySettings):
         return "StoryPrivacySettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "except_user_ids": self.except_user_ids}
 
@@ -99293,7 +99298,7 @@ class StoryPrivacySettingsCloseFriends(TlObject, StoryPrivacySettings):
         return "StoryPrivacySettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99328,7 +99333,7 @@ class StoryPrivacySettingsSelectedUsers(TlObject, StoryPrivacySettings):
         return "StoryPrivacySettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_ids": self.user_ids}
 
@@ -99356,7 +99361,7 @@ class UserPrivacySettingRuleAllowAll(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99384,7 +99389,7 @@ class UserPrivacySettingRuleAllowContacts(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99412,7 +99417,7 @@ class UserPrivacySettingRuleAllowBots(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99440,7 +99445,7 @@ class UserPrivacySettingRuleAllowPremiumUsers(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99475,7 +99480,7 @@ class UserPrivacySettingRuleAllowUsers(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_ids": self.user_ids}
 
@@ -99510,7 +99515,7 @@ class UserPrivacySettingRuleAllowChatMembers(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_ids": self.chat_ids}
 
@@ -99538,7 +99543,7 @@ class UserPrivacySettingRuleRestrictAll(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99566,7 +99571,7 @@ class UserPrivacySettingRuleRestrictContacts(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99594,7 +99599,7 @@ class UserPrivacySettingRuleRestrictBots(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99629,7 +99634,7 @@ class UserPrivacySettingRuleRestrictUsers(TlObject, UserPrivacySettingRule):
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_ids": self.user_ids}
 
@@ -99664,7 +99669,7 @@ class UserPrivacySettingRuleRestrictChatMembers(TlObject, UserPrivacySettingRule
         return "UserPrivacySettingRule"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_ids": self.chat_ids}
 
@@ -99699,7 +99704,7 @@ class UserPrivacySettingRules(TlObject):
         return "UserPrivacySettingRules"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "rules": self.rules}
 
@@ -99727,7 +99732,7 @@ class UserPrivacySettingShowStatus(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99755,7 +99760,7 @@ class UserPrivacySettingShowProfilePhoto(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99783,7 +99788,7 @@ class UserPrivacySettingShowLinkInForwardedMessages(TlObject, UserPrivacySetting
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99811,7 +99816,7 @@ class UserPrivacySettingShowPhoneNumber(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99839,7 +99844,7 @@ class UserPrivacySettingShowBio(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99867,7 +99872,7 @@ class UserPrivacySettingShowBirthdate(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99895,7 +99900,7 @@ class UserPrivacySettingShowProfileAudio(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99923,7 +99928,7 @@ class UserPrivacySettingAllowChatInvites(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99951,7 +99956,7 @@ class UserPrivacySettingAllowCalls(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -99979,7 +99984,7 @@ class UserPrivacySettingAllowPeerToPeerCalls(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100007,7 +100012,7 @@ class UserPrivacySettingAllowFindingByPhoneNumber(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100039,7 +100044,7 @@ class UserPrivacySettingAllowPrivateVoiceAndVideoNoteMessages(
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100067,7 +100072,7 @@ class UserPrivacySettingAutosaveGifts(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100095,7 +100100,7 @@ class UserPrivacySettingAllowUnpaidMessages(TlObject, UserPrivacySetting):
         return "UserPrivacySetting"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100130,7 +100135,7 @@ class ReadDatePrivacySettings(TlObject):
         return "ReadDatePrivacySettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "show_read_date": self.show_read_date}
 
@@ -100175,7 +100180,7 @@ class NewChatPrivacySettings(TlObject):
         return "NewChatPrivacySettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -100218,7 +100223,7 @@ class CanSendMessageToUserResultOk(TlObject, CanSendMessageToUserResult):
         return "CanSendMessageToUserResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100255,7 +100260,7 @@ class CanSendMessageToUserResultUserHasPaidMessages(
         return "CanSendMessageToUserResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -100292,7 +100297,7 @@ class CanSendMessageToUserResultUserIsDeleted(TlObject, CanSendMessageToUserResu
         return "CanSendMessageToUserResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100322,7 +100327,7 @@ class CanSendMessageToUserResultUserRestrictsNewChats(
         return "CanSendMessageToUserResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100357,7 +100362,7 @@ class AccountTtl(TlObject):
         return "AccountTtl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "days": self.days}
 
@@ -100392,7 +100397,7 @@ class MessageAutoDeleteTime(TlObject):
         return "MessageAutoDeleteTime"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "time": self.time}
 
@@ -100427,7 +100432,7 @@ class SessionTypeDevice(TlObject, SessionType):
         return "SessionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "session_id": self.session_id}
 
@@ -100462,7 +100467,7 @@ class SessionTypeConnectedBot(TlObject, SessionType):
         return "SessionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "bot_user_id": self.bot_user_id}
 
@@ -100490,7 +100495,7 @@ class SessionDeviceTypeAndroid(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100518,7 +100523,7 @@ class SessionDeviceTypeApple(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100546,7 +100551,7 @@ class SessionDeviceTypeBrave(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100574,7 +100579,7 @@ class SessionDeviceTypeChrome(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100602,7 +100607,7 @@ class SessionDeviceTypeEdge(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100630,7 +100635,7 @@ class SessionDeviceTypeFirefox(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100658,7 +100663,7 @@ class SessionDeviceTypeIpad(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100686,7 +100691,7 @@ class SessionDeviceTypeIphone(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100714,7 +100719,7 @@ class SessionDeviceTypeLinux(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100742,7 +100747,7 @@ class SessionDeviceTypeMac(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100770,7 +100775,7 @@ class SessionDeviceTypeOpera(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100798,7 +100803,7 @@ class SessionDeviceTypeSafari(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100826,7 +100831,7 @@ class SessionDeviceTypeUbuntu(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100854,7 +100859,7 @@ class SessionDeviceTypeUnknown(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100882,7 +100887,7 @@ class SessionDeviceTypeVivaldi(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100910,7 +100915,7 @@ class SessionDeviceTypeWindows(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -100938,7 +100943,7 @@ class SessionDeviceTypeXbox(TlObject, SessionDeviceType):
         return "SessionDeviceType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -101096,7 +101101,7 @@ class Session(TlObject):
         return "Session"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101180,7 +101185,7 @@ class Sessions(TlObject):
         return "Sessions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101256,7 +101261,7 @@ class SimBindingState(TlObject):
         return "SimBindingState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101328,7 +101333,7 @@ class SimInfo(TlObject):
         return "SimInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101396,7 +101401,7 @@ class SimBindingDiagnosticSubscription(TlObject):
         return "SimBindingDiagnosticSubscription"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101560,7 +101565,7 @@ class SimBindingDiagnosticEvent(TlObject):
         return "SimBindingDiagnosticEvent"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101660,7 +101665,7 @@ class UnconfirmedSession(TlObject):
         return "UnconfirmedSession"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101758,7 +101763,7 @@ class ConnectedWebsite(TlObject):
         return "ConnectedWebsite"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -101814,7 +101819,7 @@ class ConnectedWebsites(TlObject):
         return "ConnectedWebsites"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "websites": self.websites}
 
@@ -101842,7 +101847,7 @@ class ReportReasonSpam(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -101870,7 +101875,7 @@ class ReportReasonViolence(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -101898,7 +101903,7 @@ class ReportReasonPornography(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -101926,7 +101931,7 @@ class ReportReasonChildAbuse(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -101954,7 +101959,7 @@ class ReportReasonCopyright(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -101982,7 +101987,7 @@ class ReportReasonUnrelatedLocation(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102010,7 +102015,7 @@ class ReportReasonFake(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102038,7 +102043,7 @@ class ReportReasonIllegalDrugs(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102066,7 +102071,7 @@ class ReportReasonPersonalDetails(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102094,7 +102099,7 @@ class ReportReasonCustom(TlObject, ReportReason):
         return "ReportReason"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102122,7 +102127,7 @@ class ReportChatResultOk(TlObject, ReportChatResult):
         return "ReportChatResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102164,7 +102169,7 @@ class ReportChatResultOptionRequired(TlObject, ReportChatResult):
         return "ReportChatResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title, "options": self.options}
 
@@ -102206,7 +102211,7 @@ class ReportChatResultTextRequired(TlObject, ReportChatResult):
         return "ReportChatResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -102241,7 +102246,7 @@ class ReportChatResultMessagesRequired(TlObject, ReportChatResult):
         return "ReportChatResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102269,7 +102274,7 @@ class ReportStoryResultOk(TlObject, ReportStoryResult):
         return "ReportStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102311,7 +102316,7 @@ class ReportStoryResultOptionRequired(TlObject, ReportStoryResult):
         return "ReportStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "title": self.title, "options": self.options}
 
@@ -102353,7 +102358,7 @@ class ReportStoryResultTextRequired(TlObject, ReportStoryResult):
         return "ReportStoryResult"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -102395,7 +102400,7 @@ class SettingsSectionAppearance(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102423,7 +102428,7 @@ class SettingsSectionAskQuestion(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102458,7 +102463,7 @@ class SettingsSectionBusiness(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102493,7 +102498,7 @@ class SettingsSectionChatFolders(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102528,7 +102533,7 @@ class SettingsSectionDataAndStorage(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102563,7 +102568,7 @@ class SettingsSectionDevices(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102598,7 +102603,7 @@ class SettingsSectionEditProfile(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102626,7 +102631,7 @@ class SettingsSectionFaq(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102654,7 +102659,7 @@ class SettingsSectionFeatures(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102689,7 +102694,7 @@ class SettingsSectionInAppBrowser(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102724,7 +102729,7 @@ class SettingsSectionLanguage(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102759,7 +102764,7 @@ class SettingsSectionMyStars(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102787,7 +102792,7 @@ class SettingsSectionMyGrams(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102822,7 +102827,7 @@ class SettingsSectionNotifications(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102857,7 +102862,7 @@ class SettingsSectionPowerSaving(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102885,7 +102890,7 @@ class SettingsSectionPremium(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102920,7 +102925,7 @@ class SettingsSectionPrivacyAndSecurity(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -102948,7 +102953,7 @@ class SettingsSectionPrivacyPolicy(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -102983,7 +102988,7 @@ class SettingsSectionQrCode(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -103011,7 +103016,7 @@ class SettingsSectionSearch(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -103046,7 +103051,7 @@ class SettingsSectionSendGift(TlObject, SettingsSection):
         return "SettingsSection"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "subsection": self.subsection}
 
@@ -103100,7 +103105,7 @@ class InternalLinkTypeAttachmentMenuBot(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103144,7 +103149,7 @@ class InternalLinkTypeAuthenticationCode(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "code": self.code}
 
@@ -103179,7 +103184,7 @@ class InternalLinkTypeBackground(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "background_name": self.background_name}
 
@@ -103224,7 +103229,7 @@ class InternalLinkTypeBotAddToChannel(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103266,7 +103271,7 @@ class InternalLinkTypeBotInvite(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "bot_username": self.bot_username}
 
@@ -103317,7 +103322,7 @@ class InternalLinkTypeBotStart(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103377,7 +103382,7 @@ class InternalLinkTypeBotStartInGroup(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103421,7 +103426,7 @@ class InternalLinkTypeBusinessChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link_name": self.link_name}
 
@@ -103456,7 +103461,7 @@ class InternalLinkTypeCallsPage(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "section": self.section}
 
@@ -103496,7 +103501,7 @@ class InternalLinkTypeChatAffiliateProgram(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103535,7 +103540,7 @@ class InternalLinkTypeChatBoost(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -103570,7 +103575,7 @@ class InternalLinkTypeChatFolderInvite(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -103605,7 +103610,7 @@ class InternalLinkTypeChatInvite(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -103633,7 +103638,7 @@ class InternalLinkTypeChatSelection(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -103668,7 +103673,7 @@ class InternalLinkTypeContactsPage(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "section": self.section}
 
@@ -103703,7 +103708,7 @@ class InternalLinkTypeDirectMessagesChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "channel_username": self.channel_username}
 
@@ -103745,7 +103750,7 @@ class InternalLinkTypeGame(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103787,7 +103792,7 @@ class InternalLinkTypeGiftAuction(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "auction_id": self.auction_id}
 
@@ -103829,7 +103834,7 @@ class InternalLinkTypeGiftCollection(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103871,7 +103876,7 @@ class InternalLinkTypeGroupCall(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invite_link": self.invite_link}
 
@@ -103911,7 +103916,7 @@ class InternalLinkTypeInstantView(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -103950,7 +103955,7 @@ class InternalLinkTypeInvoice(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "invoice_name": self.invoice_name}
 
@@ -103985,7 +103990,7 @@ class InternalLinkTypeLanguagePack(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "language_pack_id": self.language_pack_id}
 
@@ -104020,7 +104025,7 @@ class InternalLinkTypeLiveStory(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104077,7 +104082,7 @@ class InternalLinkTypeMainWebApp(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104121,7 +104126,7 @@ class InternalLinkTypeMessage(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -104163,7 +104168,7 @@ class InternalLinkTypeMessageDraft(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104205,7 +104210,7 @@ class InternalLinkTypeMyProfilePage(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "section": self.section}
 
@@ -104233,7 +104238,7 @@ class InternalLinkTypeNewChannelChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104261,7 +104266,7 @@ class InternalLinkTypeNewGroupChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104289,7 +104294,7 @@ class InternalLinkTypeNewPrivateChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104332,7 +104337,7 @@ class InternalLinkTypeNewStory(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "content_type": self.content_type}
 
@@ -104367,7 +104372,7 @@ class InternalLinkTypeOauth(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url}
 
@@ -104430,7 +104435,7 @@ class InternalLinkTypePassportDataRequest(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104483,7 +104488,7 @@ class InternalLinkTypePhoneNumberConfirmation(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104522,7 +104527,7 @@ class InternalLinkTypePremiumFeaturesPage(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "referrer": self.referrer}
 
@@ -104557,7 +104562,7 @@ class InternalLinkTypePremiumGiftCode(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "code": self.code}
 
@@ -104592,7 +104597,7 @@ class InternalLinkTypePremiumGiftPurchase(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "referrer": self.referrer}
 
@@ -104627,7 +104632,7 @@ class InternalLinkTypeProxy(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "proxy": self.proxy}
 
@@ -104684,7 +104689,7 @@ class InternalLinkTypePublicChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104723,7 +104728,7 @@ class InternalLinkTypeQrCodeAuthentication(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104774,7 +104779,7 @@ class InternalLinkTypeRequestManagedBot(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -104811,7 +104816,7 @@ class InternalLinkTypeRestorePurchases(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104839,7 +104844,7 @@ class InternalLinkTypeSavedMessages(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104867,7 +104872,7 @@ class InternalLinkTypeSearch(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -104927,7 +104932,7 @@ class InternalLinkTypeSettings(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "section": self.section}
 
@@ -104967,7 +104972,7 @@ class InternalLinkTypeStarPurchase(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105019,7 +105024,7 @@ class InternalLinkTypeStickerSet(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105068,7 +105073,7 @@ class InternalLinkTypeStory(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105120,7 +105125,7 @@ class InternalLinkTypeStoryAlbum(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105162,7 +105167,7 @@ class InternalLinkTypeTextCompositionStyle(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "style_name": self.style_name}
 
@@ -105197,7 +105202,7 @@ class InternalLinkTypeTheme(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "theme_name": self.theme_name}
 
@@ -105266,7 +105271,7 @@ class InternalLinkTypeTonConnect(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105328,7 +105333,7 @@ class InternalLinkTypeTonWalletTransfer(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105370,7 +105375,7 @@ class InternalLinkTypeUnknownDeepLink(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link": self.link}
 
@@ -105405,7 +105410,7 @@ class InternalLinkTypeUpgradedGift(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name}
 
@@ -105462,7 +105467,7 @@ class InternalLinkTypeUserPhoneNumber(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105515,7 +105520,7 @@ class InternalLinkTypeUserToken(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105573,7 +105578,7 @@ class InternalLinkTypeVideoChat(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105642,7 +105647,7 @@ class InternalLinkTypeWebApp(TlObject, InternalLinkType):
         return "InternalLinkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105695,7 +105700,7 @@ class MessageLink(TlObject):
         return "MessageLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link": self.link, "is_public": self.is_public}
 
@@ -105780,7 +105785,7 @@ class MessageLinkInfo(TlObject):
         return "MessageLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105841,7 +105846,7 @@ class ChatBoostLink(TlObject):
         return "ChatBoostLink"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "link": self.link, "is_public": self.is_public}
 
@@ -105883,7 +105888,7 @@ class ChatBoostLinkInfo(TlObject):
         return "ChatBoostLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -105918,7 +105923,7 @@ class BlockListMain(TlObject, BlockList):
         return "BlockList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -105946,7 +105951,7 @@ class BlockListStories(TlObject, BlockList):
         return "BlockList"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -105974,7 +105979,7 @@ class FileTypeNone(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106002,7 +106007,7 @@ class FileTypeAnimation(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106030,7 +106035,7 @@ class FileTypeAudio(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106058,7 +106063,7 @@ class FileTypeDocument(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106086,7 +106091,7 @@ class FileTypeLivePhotoVideo(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106114,7 +106119,7 @@ class FileTypeNotificationSound(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106142,7 +106147,7 @@ class FileTypePhoto(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106170,7 +106175,7 @@ class FileTypePhotoStory(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106198,7 +106203,7 @@ class FileTypeProfilePhoto(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106226,7 +106231,7 @@ class FileTypeSecret(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106254,7 +106259,7 @@ class FileTypeSecretThumbnail(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106282,7 +106287,7 @@ class FileTypeSecure(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106310,7 +106315,7 @@ class FileTypeSelfDestructingLivePhotoVideo(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106338,7 +106343,7 @@ class FileTypeSelfDestructingPhoto(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106366,7 +106371,7 @@ class FileTypeSelfDestructingVideo(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106394,7 +106399,7 @@ class FileTypeSelfDestructingVideoNote(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106422,7 +106427,7 @@ class FileTypeSelfDestructingVoiceNote(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106450,7 +106455,7 @@ class FileTypeSticker(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106478,7 +106483,7 @@ class FileTypeThumbnail(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106506,7 +106511,7 @@ class FileTypeUnknown(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106534,7 +106539,7 @@ class FileTypeVideo(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106562,7 +106567,7 @@ class FileTypeVideoNote(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106590,7 +106595,7 @@ class FileTypeVideoStory(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106618,7 +106623,7 @@ class FileTypeVoiceNote(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106646,7 +106651,7 @@ class FileTypeWallpaper(TlObject, FileType):
         return "FileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -106722,7 +106727,7 @@ class StorageStatisticsByFileType(TlObject):
         return "StorageStatisticsByFileType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -106788,7 +106793,7 @@ class StorageStatisticsByChat(TlObject):
         return "StorageStatisticsByChat"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -106850,7 +106855,7 @@ class StorageStatistics(TlObject):
         return "StorageStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -106922,7 +106927,7 @@ class StorageStatisticsFast(TlObject):
         return "StorageStatisticsFast"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -106970,7 +106975,7 @@ class DatabaseStatistics(TlObject):
         return "DatabaseStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "statistics": self.statistics}
 
@@ -106998,7 +107003,7 @@ class NetworkTypeNone(TlObject, NetworkType):
         return "NetworkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107026,7 +107031,7 @@ class NetworkTypeMobile(TlObject, NetworkType):
         return "NetworkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107054,7 +107059,7 @@ class NetworkTypeMobileRoaming(TlObject, NetworkType):
         return "NetworkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107082,7 +107087,7 @@ class NetworkTypeWiFi(TlObject, NetworkType):
         return "NetworkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107110,7 +107115,7 @@ class NetworkTypeOther(TlObject, NetworkType):
         return "NetworkType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107197,7 +107202,7 @@ class NetworkStatisticsEntryFile(TlObject, NetworkStatisticsEntry):
         return "NetworkStatisticsEntry"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107270,7 +107275,7 @@ class NetworkStatisticsEntryCall(TlObject, NetworkStatisticsEntry):
         return "NetworkStatisticsEntry"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107326,7 +107331,7 @@ class NetworkStatistics(TlObject):
         return "NetworkStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107420,7 +107425,7 @@ class AutoDownloadSettings(TlObject):
         return "AutoDownloadSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107492,7 +107497,7 @@ class AutoDownloadSettingsPresets(TlObject):
         return "AutoDownloadSettingsPresets"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107529,7 +107534,7 @@ class AutosaveSettingsScopePrivateChats(TlObject, AutosaveSettingsScope):
         return "AutosaveSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107557,7 +107562,7 @@ class AutosaveSettingsScopeGroupChats(TlObject, AutosaveSettingsScope):
         return "AutosaveSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107585,7 +107590,7 @@ class AutosaveSettingsScopeChannelChats(TlObject, AutosaveSettingsScope):
         return "AutosaveSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107620,7 +107625,7 @@ class AutosaveSettingsScopeChat(TlObject, AutosaveSettingsScope):
         return "AutosaveSettingsScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -107671,7 +107676,7 @@ class ScopeAutosaveSettings(TlObject):
         return "ScopeAutosaveSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107722,7 +107727,7 @@ class AutosaveSettingsException(TlObject):
         return "AutosaveSettingsException"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107786,7 +107791,7 @@ class AutosaveSettings(TlObject):
         return "AutosaveSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107854,7 +107859,7 @@ class WebDomainException(TlObject):
         return "WebDomainException"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107922,7 +107927,7 @@ class WebBrowserSettings(TlObject):
         return "WebBrowserSettings"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -107961,7 +107966,7 @@ class WebBrowserTypeExternal(TlObject, WebBrowserType):
         return "WebBrowserType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -107989,7 +107994,7 @@ class WebBrowserTypeInApp(TlObject, WebBrowserType):
         return "WebBrowserType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108017,7 +108022,7 @@ class ConnectionStateWaitingForNetwork(TlObject, ConnectionState):
         return "ConnectionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108045,7 +108050,7 @@ class ConnectionStateConnectingToProxy(TlObject, ConnectionState):
         return "ConnectionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108073,7 +108078,7 @@ class ConnectionStateConnecting(TlObject, ConnectionState):
         return "ConnectionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108101,7 +108106,7 @@ class ConnectionStateUpdating(TlObject, ConnectionState):
         return "ConnectionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108129,7 +108134,7 @@ class ConnectionStateReady(TlObject, ConnectionState):
         return "ConnectionState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108180,7 +108185,7 @@ class AgeVerificationParameters(TlObject):
         return "AgeVerificationParameters"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -108217,7 +108222,7 @@ class TopChatCategoryUsers(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108245,7 +108250,7 @@ class TopChatCategoryBots(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108273,7 +108278,7 @@ class TopChatCategoryGroups(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108301,7 +108306,7 @@ class TopChatCategoryChannels(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108329,7 +108334,7 @@ class TopChatCategoryInlineBots(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108357,7 +108362,7 @@ class TopChatCategoryGuestBots(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108385,7 +108390,7 @@ class TopChatCategoryWebAppBots(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108413,7 +108418,7 @@ class TopChatCategoryCalls(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108441,7 +108446,7 @@ class TopChatCategoryForwardChats(TlObject, TopChatCategory):
         return "TopChatCategory"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108476,7 +108481,7 @@ class FoundPosition(TlObject):
         return "FoundPosition"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "position": self.position}
 
@@ -108518,7 +108523,7 @@ class FoundPositions(TlObject):
         return "FoundPositions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -108560,7 +108565,7 @@ class TMeUrlTypeUser(TlObject, TMeUrlType):
         return "TMeUrlType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -108595,7 +108600,7 @@ class TMeUrlTypeSupergroup(TlObject, TMeUrlType):
         return "TMeUrlType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "supergroup_id": self.supergroup_id}
 
@@ -108630,7 +108635,7 @@ class TMeUrlTypeChatInvite(TlObject, TMeUrlType):
         return "TMeUrlType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "info": self.info}
 
@@ -108665,7 +108670,7 @@ class TMeUrlTypeStickerSet(TlObject, TMeUrlType):
         return "TMeUrlType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker_set_id": self.sticker_set_id}
 
@@ -108714,7 +108719,7 @@ class TMeUrl(TlObject):
         return "TMeUrl"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "url": self.url, "type": self.type}
 
@@ -108749,7 +108754,7 @@ class TMeUrls(TlObject):
         return "TMeUrls"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "urls": self.urls}
 
@@ -108777,7 +108782,7 @@ class SuggestedActionEnableArchiveAndMuteNewChats(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108805,7 +108810,7 @@ class SuggestedActionCheckPassword(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108833,7 +108838,7 @@ class SuggestedActionCheckPhoneNumber(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108861,7 +108866,7 @@ class SuggestedActionViewChecksHint(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108889,7 +108894,7 @@ class SuggestedActionViewFirstTonWalletTransferHint(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -108924,7 +108929,7 @@ class SuggestedActionConvertToBroadcastGroup(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "supergroup_id": self.supergroup_id}
 
@@ -108959,7 +108964,7 @@ class SuggestedActionSetPassword(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -108990,7 +108995,7 @@ class SuggestedActionUpgradePremium(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109018,7 +109023,7 @@ class SuggestedActionRestorePremium(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109046,7 +109051,7 @@ class SuggestedActionSubscribeToAnnualPremium(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109074,7 +109079,7 @@ class SuggestedActionGiftPremiumForChristmas(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109102,7 +109107,7 @@ class SuggestedActionSetBirthdate(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109130,7 +109135,7 @@ class SuggestedActionSetProfilePhoto(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109165,7 +109170,7 @@ class SuggestedActionExtendPremium(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -109198,7 +109203,7 @@ class SuggestedActionExtendStarSubscriptions(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109255,7 +109260,7 @@ class SuggestedActionCustom(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -109301,7 +109306,7 @@ class SuggestedActionSetLoginEmailAddress(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "can_be_hidden": self.can_be_hidden}
 
@@ -109329,7 +109334,7 @@ class SuggestedActionAddLoginPasskey(TlObject, SuggestedAction):
         return "SuggestedAction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109364,7 +109369,7 @@ class Count(TlObject):
         return "Count"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "count": self.count}
 
@@ -109399,7 +109404,7 @@ class Text(TlObject):
         return "Text"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -109434,7 +109439,7 @@ class Data(TlObject):
         return "Data"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -109469,7 +109474,7 @@ class Seconds(TlObject):
         return "Seconds"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "seconds": self.seconds}
 
@@ -109504,7 +109509,7 @@ class FileDownloadedPrefixSize(TlObject):
         return "FileDownloadedPrefixSize"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "size": self.size}
 
@@ -109539,7 +109544,7 @@ class StarCount(TlObject):
         return "StarCount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_count": self.star_count}
 
@@ -109584,7 +109589,7 @@ class DeepLinkInfo(TlObject):
         return "DeepLinkInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -109626,7 +109631,7 @@ class TextParseModeMarkdown(TlObject, TextParseMode):
         return "TextParseMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "version": self.version}
 
@@ -109654,7 +109659,7 @@ class TextParseModeHTML(TlObject, TextParseMode):
         return "TextParseMode"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -109694,7 +109699,7 @@ class ProxyTypeSocks5(TlObject, ProxyType):
         return "ProxyType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -109749,7 +109754,7 @@ class ProxyTypeHttp(TlObject, ProxyType):
         return "ProxyType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -109793,7 +109798,7 @@ class ProxyTypeMtproto(TlObject, ProxyType):
         return "ProxyType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "secret": self.secret}
 
@@ -109833,7 +109838,7 @@ class ProxyTypeWeb(TlObject, ProxyType):
         return "ProxyType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "path": self.path, "secret": self.secret}
 
@@ -109896,7 +109901,7 @@ class AddedProxy(TlObject):
         return "AddedProxy"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -109944,7 +109949,7 @@ class AddedProxies(TlObject):
         return "AddedProxies"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "proxies": self.proxies}
 
@@ -110019,7 +110024,7 @@ class WebProxyCarrier(TlObject):
         return "WebProxyCarrier"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110071,7 +110076,7 @@ class WebProxyCarrierMessageText(TlObject, WebProxyCarrierMessage):
         return "WebProxyCarrierMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "text": self.text}
 
@@ -110106,7 +110111,7 @@ class WebProxyCarrierMessageBinary(TlObject, WebProxyCarrierMessage):
         return "WebProxyCarrierMessage"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "data": self.data}
 
@@ -110134,7 +110139,7 @@ class WebProxyCarrierErrorUnsupported(TlObject, WebProxyCarrierError):
         return "WebProxyCarrierError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -110162,7 +110167,7 @@ class WebProxyCarrierErrorPaused(TlObject, WebProxyCarrierError):
         return "WebProxyCarrierError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -110197,7 +110202,7 @@ class WebProxyCarrierErrorLoadFailed(TlObject, WebProxyCarrierError):
         return "WebProxyCarrierError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -110225,7 +110230,7 @@ class WebProxyCarrierErrorTerminated(TlObject, WebProxyCarrierError):
         return "WebProxyCarrierError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -110253,7 +110258,7 @@ class WebProxyCarrierErrorRefused(TlObject, WebProxyCarrierError):
         return "WebProxyCarrierError"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -110320,7 +110325,7 @@ class NewSticker(TlObject):
         return "NewSticker"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110373,7 +110378,7 @@ class DateRange(TlObject):
         return "DateRange"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110431,7 +110436,7 @@ class StatisticalValue(TlObject):
         return "StatisticalValue"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110482,7 +110487,7 @@ class StatisticalGraphData(TlObject, StatisticalGraph):
         return "StatisticalGraph"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110524,7 +110529,7 @@ class StatisticalGraphAsync(TlObject, StatisticalGraph):
         return "StatisticalGraph"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "token": self.token}
 
@@ -110559,7 +110564,7 @@ class StatisticalGraphError(TlObject, StatisticalGraph):
         return "StatisticalGraph"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "error_message": self.error_message}
 
@@ -110594,7 +110599,7 @@ class ChatStatisticsObjectTypeMessage(TlObject, ChatStatisticsObjectType):
         return "ChatStatisticsObjectType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message_id": self.message_id}
 
@@ -110629,7 +110634,7 @@ class ChatStatisticsObjectTypeStory(TlObject, ChatStatisticsObjectType):
         return "ChatStatisticsObjectType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story_id": self.story_id}
 
@@ -110688,7 +110693,7 @@ class ChatStatisticsInteractionInfo(TlObject):
         return "ChatStatisticsInteractionInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110750,7 +110755,7 @@ class ChatStatisticsMessageSenderInfo(TlObject):
         return "ChatStatisticsMessageSenderInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110816,7 +110821,7 @@ class ChatStatisticsAdministratorActionsInfo(TlObject):
         return "ChatStatisticsAdministratorActionsInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -110869,7 +110874,7 @@ class ChatStatisticsInviterInfo(TlObject):
         return "ChatStatisticsInviterInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111029,7 +111034,7 @@ class ChatStatisticsSupergroup(TlObject, ChatStatistics):
         return "ChatStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111265,7 +111270,7 @@ class ChatStatisticsChannel(TlObject, ChatStatistics):
         return "ChatStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111383,7 +111388,7 @@ class ChatRevenueAmount(TlObject):
         return "ChatRevenueAmount"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111459,7 +111464,7 @@ class ChatRevenueStatistics(TlObject):
         return "ChatRevenueStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111521,7 +111526,7 @@ class MessageStatistics(TlObject):
         return "MessageStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111579,7 +111584,7 @@ class StoryStatistics(TlObject):
         return "StoryStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111628,7 +111633,7 @@ class PollVoteStatistics(TlObject):
         return "PollVoteStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "vote_graph": self.vote_graph}
 
@@ -111656,7 +111661,7 @@ class RevenueWithdrawalStatePending(TlObject, RevenueWithdrawalState):
         return "RevenueWithdrawalState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -111696,7 +111701,7 @@ class RevenueWithdrawalStateSucceeded(TlObject, RevenueWithdrawalState):
         return "RevenueWithdrawalState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "date": self.date, "url": self.url}
 
@@ -111724,7 +111729,7 @@ class RevenueWithdrawalStateFailed(TlObject, RevenueWithdrawalState):
         return "RevenueWithdrawalState"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -111752,7 +111757,7 @@ class ChatRevenueTransactionTypeUnsupported(TlObject, ChatRevenueTransactionType
         return "ChatRevenueTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -111794,7 +111799,7 @@ class ChatRevenueTransactionTypeSponsoredMessageEarnings(
         return "ChatRevenueTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111838,7 +111843,7 @@ class ChatRevenueTransactionTypeSuggestedPostEarnings(
         return "ChatRevenueTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id}
 
@@ -111888,7 +111893,7 @@ class ChatRevenueTransactionTypeFragmentWithdrawal(
         return "ChatRevenueTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -111930,7 +111935,7 @@ class ChatRevenueTransactionTypeFragmentRefund(TlObject, ChatRevenueTransactionT
         return "ChatRevenueTransactionType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "refund_date": self.refund_date}
 
@@ -111986,7 +111991,7 @@ class ChatRevenueTransaction(TlObject):
         return "ChatRevenueTransaction"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112046,7 +112051,7 @@ class ChatRevenueTransactions(TlObject):
         return "ChatRevenueTransactions"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112118,7 +112123,7 @@ class StarRevenueStatus(TlObject):
         return "StarRevenueStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112185,7 +112190,7 @@ class StarRevenueStatistics(TlObject):
         return "StarRevenueStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112251,7 +112256,7 @@ class GramRevenueStatus(TlObject):
         return "GramRevenueStatus"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112316,7 +112321,7 @@ class GramRevenueStatistics(TlObject):
         return "GramRevenueStatistics"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112365,7 +112370,7 @@ class Point(TlObject):
         return "Point"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "x": self.x, "y": self.y}
 
@@ -112400,7 +112405,7 @@ class VectorPathCommandLine(TlObject, VectorPathCommand):
         return "VectorPathCommand"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "end_point": self.end_point}
 
@@ -112451,7 +112456,7 @@ class VectorPathCommandCubicBezierCurve(TlObject, VectorPathCommand):
         return "VectorPathCommand"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112488,7 +112493,7 @@ class BotCommandScopeDefault(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112516,7 +112521,7 @@ class BotCommandScopeAllPrivateChats(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112544,7 +112549,7 @@ class BotCommandScopeAllGroupChats(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112572,7 +112577,7 @@ class BotCommandScopeAllChatAdministrators(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112607,7 +112612,7 @@ class BotCommandScopeChat(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -112642,7 +112647,7 @@ class BotCommandScopeChatAdministrators(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id}
 
@@ -112682,7 +112687,7 @@ class BotCommandScopeChatMember(TlObject, BotCommandScope):
         return "BotCommandScope"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112717,7 +112722,7 @@ class PhoneNumberCodeTypeChange(TlObject, PhoneNumberCodeType):
         return "PhoneNumberCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112745,7 +112750,7 @@ class PhoneNumberCodeTypeVerify(TlObject, PhoneNumberCodeType):
         return "PhoneNumberCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112780,7 +112785,7 @@ class PhoneNumberCodeTypeConfirmOwnership(TlObject, PhoneNumberCodeType):
         return "PhoneNumberCodeType"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "hash": self.hash}
 
@@ -112808,7 +112813,7 @@ class LogStreamDefault(TlObject, LogStream):
         return "LogStream"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112859,7 +112864,7 @@ class LogStreamFile(TlObject, LogStream):
         return "LogStream"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -112896,7 +112901,7 @@ class LogStreamEmpty(TlObject, LogStream):
         return "LogStream"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType()}
 
@@ -112931,7 +112936,7 @@ class LogVerbosityLevel(TlObject):
         return "LogVerbosityLevel"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "verbosity_level": self.verbosity_level}
 
@@ -112966,7 +112971,7 @@ class LogTags(TlObject):
         return "LogTags"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "tags": self.tags}
 
@@ -113017,7 +113022,7 @@ class UserSupportInfo(TlObject):
         return "UserSupportInfo"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113061,7 +113066,7 @@ class TestInt(TlObject):
         return "TestInt"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113096,7 +113101,7 @@ class TestString(TlObject):
         return "TestString"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113131,7 +113136,7 @@ class TestBytes(TlObject):
         return "TestBytes"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113166,7 +113171,7 @@ class TestVectorInt(TlObject):
         return "TestVectorInt"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113201,7 +113206,7 @@ class TestVectorIntObject(TlObject):
         return "TestVectorIntObject"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113236,7 +113241,7 @@ class TestVectorString(TlObject):
         return "TestVectorString"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113271,7 +113276,7 @@ class TestVectorStringObject(TlObject):
         return "TestVectorStringObject"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "value": self.value}
 
@@ -113323,7 +113328,7 @@ class UpdateAuthorizationState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113361,7 +113366,7 @@ class UpdateNewMessage(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "message": self.message}
 
@@ -113401,7 +113406,7 @@ class UpdateMessageSendAcknowledged(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113450,7 +113455,7 @@ class UpdateMessageSendSucceeded(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113508,7 +113513,7 @@ class UpdateMessageSendFailed(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113679,7 +113684,7 @@ class UpdateMessageContent(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113739,7 +113744,7 @@ class UpdateMessageEphemeralContent(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113809,7 +113814,7 @@ class UpdateMessageEdited(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113871,7 +113876,7 @@ class UpdateMessageIsPinned(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113931,7 +113936,7 @@ class UpdateMessageInteractionInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -113980,7 +113985,7 @@ class UpdateMessageContentOpened(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114038,7 +114043,7 @@ class UpdateMessageMentionRead(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114104,7 +114109,7 @@ class UpdateMessageUnreadReactions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114172,7 +114177,7 @@ class UpdateMessageContainsUnreadPollVotes(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114234,7 +114239,7 @@ class UpdateMessageFactCheck(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114294,7 +114299,7 @@ class UpdateMessageSuggestedPostInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114343,7 +114348,7 @@ class UpdateMessageLiveLocationViewed(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114390,7 +114395,7 @@ class UpdateVideoPublished(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114432,7 +114437,7 @@ class UpdateNewChat(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat": self.chat}
 
@@ -114472,7 +114477,7 @@ class UpdateChatTitle(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id, "title": self.title}
 
@@ -114514,7 +114519,7 @@ class UpdateChatPhoto(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id, "photo": self.photo}
 
@@ -114586,7 +114591,7 @@ class UpdateChatAccentColors(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114647,7 +114652,7 @@ class UpdateChatPermissions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114705,7 +114710,7 @@ class UpdateChatLastMessage(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114756,7 +114761,7 @@ class UpdateChatPosition(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114808,7 +114813,7 @@ class UpdateChatAddedToList(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114860,7 +114865,7 @@ class UpdateChatRemovedFromList(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114918,7 +114923,7 @@ class UpdateChatReadInbox(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -114969,7 +114974,7 @@ class UpdateChatReadOutbox(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115028,7 +115033,7 @@ class UpdateChatActionBar(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115080,7 +115085,7 @@ class UpdateChatBusinessBotManageBar(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115134,7 +115139,7 @@ class UpdateChatAvailableReactions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115192,7 +115197,7 @@ class UpdateChatDraftMessage(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115246,7 +115251,7 @@ class UpdateChatTextCompositionParameters(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115295,7 +115300,7 @@ class UpdateChatEmojiStatus(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115347,7 +115352,7 @@ class UpdateChatMessageSender(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115396,7 +115401,7 @@ class UpdateChatMessageAutoDeleteTime(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115448,7 +115453,7 @@ class UpdateChatNotificationSettings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115500,7 +115505,7 @@ class UpdateChatPendingJoinRequests(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115549,7 +115554,7 @@ class UpdateChatReplyMarkup(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115598,7 +115603,7 @@ class UpdateChatBackground(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115650,7 +115655,7 @@ class UpdateChatTheme(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id, "theme": self.theme}
 
@@ -115695,7 +115700,7 @@ class UpdateChatUnreadMentionCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115744,7 +115749,7 @@ class UpdateChatUnreadReactionCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115793,7 +115798,7 @@ class UpdateChatUnreadPollVoteCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115842,7 +115847,7 @@ class UpdateChatVideoChat(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115894,7 +115899,7 @@ class UpdateChatDefaultDisableNotification(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115943,7 +115948,7 @@ class UpdateChatHasProtectedContent(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -115992,7 +115997,7 @@ class UpdateChatIsTranslatable(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116041,7 +116046,7 @@ class UpdateChatIsMarkedAsUnread(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116090,7 +116095,7 @@ class UpdateChatIsMarkedAsSpam(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116139,7 +116144,7 @@ class UpdateChatViewAsTopics(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116191,7 +116196,7 @@ class UpdateChatBlockList(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116240,7 +116245,7 @@ class UpdateChatHasScheduledMessages(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116289,7 +116294,7 @@ class UpdateChatHasWelcomeMessages(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116347,7 +116352,7 @@ class UpdateChatFolders(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116391,7 +116396,7 @@ class UpdateNewsfeedReadPosition(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "read_position": self.read_position}
 
@@ -116426,7 +116431,7 @@ class UpdateNewsfeedSettings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "settings": self.settings}
 
@@ -116468,7 +116473,7 @@ class UpdateChatOnlineMemberCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116510,7 +116515,7 @@ class UpdateSavedMessagesTopic(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic": self.topic}
 
@@ -116545,7 +116550,7 @@ class UpdateSavedMessagesTopicCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic_count": self.topic_count}
 
@@ -116580,7 +116585,7 @@ class UpdateDirectMessagesChatTopic(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "topic": self.topic}
 
@@ -116635,7 +116640,7 @@ class UpdateTopicMessageCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116679,7 +116684,7 @@ class UpdateQuickReplyShortcut(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "shortcut": self.shortcut}
 
@@ -116714,7 +116719,7 @@ class UpdateQuickReplyShortcutDeleted(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "shortcut_id": self.shortcut_id}
 
@@ -116749,7 +116754,7 @@ class UpdateQuickReplyShortcuts(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "shortcut_ids": self.shortcut_ids}
 
@@ -116794,7 +116799,7 @@ class UpdateQuickReplyShortcutMessages(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116843,7 +116848,7 @@ class UpdateChatWelcomeMessages(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -116885,7 +116890,7 @@ class UpdateForumTopicInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "info": self.info}
 
@@ -116978,7 +116983,7 @@ class UpdateForumTopic(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117049,7 +117054,7 @@ class UpdateScopeNotificationSettings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117093,7 +117098,7 @@ class UpdateReactionNotificationSettings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117141,7 +117146,7 @@ class UpdateNotification(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117233,7 +117238,7 @@ class UpdateNotificationGroup(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117291,7 +117296,7 @@ class UpdateActiveNotifications(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "groups": self.groups}
 
@@ -117336,7 +117341,7 @@ class UpdateHavePendingNotifications(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117400,7 +117405,7 @@ class UpdateDeleteMessages(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117487,7 +117492,7 @@ class UpdateChatAction(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117678,7 +117683,7 @@ class UpdatePendingMessage(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117744,7 +117749,7 @@ class UpdateStopMessageDraft(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -117788,7 +117793,7 @@ class UpdateCommunity(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "community": self.community}
 
@@ -117839,7 +117844,7 @@ class UpdateUserStatus(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user_id": self.user_id, "status": self.status}
 
@@ -117877,7 +117882,7 @@ class UpdateUser(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "user": self.user}
 
@@ -117912,7 +117917,7 @@ class UpdateBasicGroup(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "basic_group": self.basic_group}
 
@@ -117947,7 +117952,7 @@ class UpdateSupergroup(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "supergroup": self.supergroup}
 
@@ -117982,7 +117987,7 @@ class UpdateSecretChat(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "secret_chat": self.secret_chat}
 
@@ -118024,7 +118029,7 @@ class UpdateUserFullInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118076,7 +118081,7 @@ class UpdateBasicGroupFullInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118128,7 +118133,7 @@ class UpdateSupergroupFullInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118180,7 +118185,7 @@ class UpdateCommunityFullInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118343,7 +118348,7 @@ class UpdateServiceNotification(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "type": self.type, "content": self.content}
 
@@ -118394,7 +118399,7 @@ class UpdateNewOauthRequest(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118438,7 +118443,7 @@ class UpdateFile(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file": self.file}
 
@@ -118495,7 +118500,7 @@ class UpdateFileGenerationStart(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118541,7 +118546,7 @@ class UpdateFileGenerationStop(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "generation_id": self.generation_id}
 
@@ -118592,7 +118597,7 @@ class UpdateFileDownloads(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118646,7 +118651,7 @@ class UpdateFileAddedToDownloads(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118710,7 +118715,7 @@ class UpdateFileDownload(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118763,7 +118768,7 @@ class UpdateFileRemovedFromDownloads(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "file_id": self.file_id, "counts": self.counts}
 
@@ -118817,7 +118822,7 @@ class UpdateApplicationVerificationRequired(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118877,7 +118882,7 @@ class UpdateApplicationRecaptchaVerificationRequired(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -118921,7 +118926,7 @@ class UpdateCall(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "call": self.call}
 
@@ -118956,7 +118961,7 @@ class UpdateGroupCall(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "group_call": self.group_call}
 
@@ -119001,7 +119006,7 @@ class UpdateGroupCallParticipant(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119053,7 +119058,7 @@ class UpdateGroupCallParticipants(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119111,7 +119116,7 @@ class UpdateGroupCallVerificationState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119162,7 +119167,7 @@ class UpdateNewGroupCallMessage(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119220,7 +119225,7 @@ class UpdateNewGroupCallPaidReaction(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119280,7 +119285,7 @@ class UpdateGroupCallMessageSendFailed(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119331,7 +119336,7 @@ class UpdateGroupCallMessagesDeleted(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119380,7 +119385,7 @@ class UpdateLiveStoryTopDonors(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119427,7 +119432,7 @@ class UpdateNewCallSignalingData(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "call_id": self.call_id, "data": self.data}
 
@@ -119465,7 +119470,7 @@ class UpdateGiftAuctionState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "state": self.state}
 
@@ -119500,7 +119505,7 @@ class UpdateActiveGiftAuctions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "states": self.states}
 
@@ -119559,7 +119564,7 @@ class UpdateUserPrivacySettingRules(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "setting": self.setting, "rules": self.rules}
 
@@ -119610,7 +119615,7 @@ class UpdateUnreadMessageCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119688,7 +119693,7 @@ class UpdateUnreadChatCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119761,7 +119766,7 @@ class UpdateChatJoinResult(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119805,7 +119810,7 @@ class UpdateStory(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "story": self.story}
 
@@ -119847,7 +119852,7 @@ class UpdateStoryDeleted(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119896,7 +119901,7 @@ class UpdateStoryPostSucceeded(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -119961,7 +119966,7 @@ class UpdateStoryPostFailed(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120005,7 +120010,7 @@ class UpdateChatActiveStories(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "active_stories": self.active_stories}
 
@@ -120050,7 +120055,7 @@ class UpdateStoryListChatCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120099,7 +120104,7 @@ class UpdateStoryStealthMode(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120141,7 +120146,7 @@ class UpdateAllowedBotUsernamePremiumSuffixes(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "suffixes": self.suffixes}
 
@@ -120176,7 +120181,7 @@ class UpdateTrustedMiniAppBots(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "bot_user_ids": self.bot_user_ids}
 
@@ -120225,7 +120230,7 @@ class UpdateOption(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "name": self.name, "value": self.value}
 
@@ -120260,7 +120265,7 @@ class UpdateStickerSet(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker_set": self.sticker_set}
 
@@ -120308,7 +120313,7 @@ class UpdateInstalledStickerSets(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120363,7 +120368,7 @@ class UpdateTrendingStickerSets(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120412,7 +120417,7 @@ class UpdateRecentStickers(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120454,7 +120459,7 @@ class UpdateFavoriteStickers(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "sticker_ids": self.sticker_ids}
 
@@ -120489,7 +120494,7 @@ class UpdateSavedAnimations(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "animation_ids": self.animation_ids}
 
@@ -120524,7 +120529,7 @@ class UpdateSavedNotificationSounds(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120574,7 +120579,7 @@ class UpdateDefaultBackground(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120616,7 +120621,7 @@ class UpdateEmojiChatThemes(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_themes": self.chat_themes}
 
@@ -120661,7 +120666,7 @@ class UpdateAccentColors(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120713,7 +120718,7 @@ class UpdateProfileAccentColors(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120755,7 +120760,7 @@ class UpdateWebBrowserSettings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "settings": self.settings}
 
@@ -120806,7 +120811,7 @@ class UpdateLanguagePackStrings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120859,7 +120864,7 @@ class UpdateConnectionState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "state": self.state}
 
@@ -120894,7 +120899,7 @@ class UpdateWebProxyCarrierOpened(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "carrier": self.carrier}
 
@@ -120934,7 +120939,7 @@ class UpdateWebProxyCarrierData(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -120976,7 +120981,7 @@ class UpdateWebProxyCarrierClosed(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "carrier_id": self.carrier_id}
 
@@ -121033,7 +121038,7 @@ class UpdateFreezeState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121079,7 +121084,7 @@ class UpdateAgeVerificationParameters(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "parameters": self.parameters}
 
@@ -121124,7 +121129,7 @@ class UpdateTermsOfService(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121176,7 +121181,7 @@ class UpdateUnconfirmedSession(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121218,7 +121223,7 @@ class UpdateSimBindingState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "state": self.state}
 
@@ -121253,7 +121258,7 @@ class UpdateAttachmentMenuBots(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "bots": self.bots}
 
@@ -121288,7 +121293,7 @@ class UpdateWebAppMessageSent(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "web_app_launch_id": self.web_app_launch_id}
 
@@ -121323,7 +121328,7 @@ class UpdateActiveEmojiReactions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emojis": self.emojis}
 
@@ -121368,7 +121373,7 @@ class UpdateAvailableMessageEffects(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121417,7 +121422,7 @@ class UpdateDefaultReactionType(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "reaction_type": self.reaction_type}
 
@@ -121459,7 +121464,7 @@ class UpdateDefaultPaidReactionType(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "type": self.type}
 
@@ -121504,7 +121509,7 @@ class UpdateSavedMessagesTags(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121546,7 +121551,7 @@ class UpdateActiveLiveLocationMessages(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "messages": self.messages}
 
@@ -121581,7 +121586,7 @@ class UpdateOwnedStarCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "star_amount": self.star_amount}
 
@@ -121616,7 +121621,7 @@ class UpdateOwnedGramCount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "gram_amount": self.gram_amount}
 
@@ -121651,7 +121656,7 @@ class UpdateTonWalletState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "state": self.state}
 
@@ -121686,7 +121691,7 @@ class UpdateTonWalletGaslessTransfersInfo(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "info": self.info}
 
@@ -121721,7 +121726,7 @@ class UpdateTonWalletTonConnectSession(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "session": self.session}
 
@@ -121756,7 +121761,7 @@ class UpdateTonWalletTonConnectSessionDisconnectRequired(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "session_ids": self.session_ids}
 
@@ -121801,7 +121806,7 @@ class UpdateChatRevenueAmount(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121853,7 +121858,7 @@ class UpdateStarRevenueStatus(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -121895,7 +121900,7 @@ class UpdateGramRevenueStatus(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "status": self.status}
 
@@ -121952,7 +121957,7 @@ class UpdateSpeechRecognitionTrial(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122005,7 +122010,7 @@ class UpdateSpeechRecognitionInFile(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122047,7 +122052,7 @@ class UpdateGroupCallMessageLevels(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "levels": self.levels}
 
@@ -122082,7 +122087,7 @@ class UpdateDiceEmojis(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "emojis": self.emojis}
 
@@ -122117,7 +122122,7 @@ class UpdateStakeDiceState(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "state": self.state}
 
@@ -122168,7 +122173,7 @@ class UpdateAnimatedEmojiMessageClicked(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122219,7 +122224,7 @@ class UpdateAnimationSearchParameters(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122258,7 +122263,7 @@ class UpdateTextCompositionStyles(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "styles": self.styles}
 
@@ -122303,7 +122308,7 @@ class UpdateSuggestedActions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122345,7 +122350,7 @@ class UpdateSpeedLimitNotification(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "is_upload": self.is_upload}
 
@@ -122382,7 +122387,7 @@ class UpdateContactCloseBirthdays(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122434,7 +122439,7 @@ class UpdateAutosaveSettings(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "scope": self.scope, "settings": self.settings}
 
@@ -122472,7 +122477,7 @@ class UpdateBusinessConnection(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "connection": self.connection}
 
@@ -122514,7 +122519,7 @@ class UpdateNewBusinessMessage(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122563,7 +122568,7 @@ class UpdateBusinessMessageEdited(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122621,7 +122626,7 @@ class UpdateBusinessMessagesDeleted(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122703,7 +122708,7 @@ class UpdateNewInlineQuery(TlObject, Update, InlineQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122781,7 +122786,7 @@ class UpdateNewChosenInlineResult(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122845,7 +122850,7 @@ class UpdateNewGuestQuery(TlObject, Update, GuestQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -122926,7 +122931,7 @@ class UpdateNewCallbackQuery(TlObject, Update, CallbackQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123007,7 +123012,7 @@ class UpdateNewInlineCallbackQuery(TlObject, Update, CallbackQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123092,7 +123097,7 @@ class UpdateNewBusinessCallbackQuery(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123203,7 +123208,7 @@ class UpdateNewWidgetQuery(TlObject, Update, WidgetQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123316,7 +123321,7 @@ class UpdateNewInlineWidgetQuery(TlObject, Update, WidgetQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123409,7 +123414,7 @@ class UpdateNewWidgetCopyQuery(TlObject, Update, WidgetQueryBoundMethods):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123490,7 +123495,7 @@ class UpdateNewBotProfileWidgetQuery(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123560,7 +123565,7 @@ class UpdateNewShippingQuery(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123646,7 +123651,7 @@ class UpdateNewPreCheckoutQuery(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123698,7 +123703,7 @@ class UpdateNewCustomEvent(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "event": self.event}
 
@@ -123745,7 +123750,7 @@ class UpdateNewCustomQuery(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123817,7 +123822,7 @@ class UpdateUserSubscription(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123865,7 +123870,7 @@ class UpdatePoll(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "poll": self.poll}
 
@@ -123922,7 +123927,7 @@ class UpdatePollAnswer(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -123973,7 +123978,7 @@ class UpdateManagedBot(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -124061,7 +124066,7 @@ class UpdateChatMember(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -124143,7 +124148,7 @@ class UpdateNewChatJoinRequest(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -124198,7 +124203,7 @@ class UpdateChatBoost(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "chat_id": self.chat_id, "boost": self.boost}
 
@@ -124270,7 +124275,7 @@ class UpdateMessageReaction(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -124342,7 +124347,7 @@ class UpdateMessageReactions(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -124393,7 +124398,7 @@ class UpdatePaidMediaPurchased(TlObject, Update):
         return "Update"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {
             "@type": self.getType(),
@@ -124432,7 +124437,7 @@ class Updates(TlObject):
         return "Updates"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {"@type": self.getType(), "updates": self.updates}
 

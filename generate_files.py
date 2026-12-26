@@ -313,7 +313,7 @@ types_template = """class {class_name}({inherited_class}):
         return "{class_type_name}"
 
     def to_dict(self) -> dict:
-        if "_raw" in self.__dict__:
+        if "_raw" in get_dict(self):
             self._decode_fields()
         return {{{to_dict_return}}}
 
@@ -444,23 +444,30 @@ if __name__ == "__main__":
         types_file.write(
             f"from .bound_methods import {', '.join(set(bound_methods_class.values()))}\n"
         )
+        types_file.write("from .bound_methods.instance_dict import HasDict, get_dict\n")
         types_file.write("import pytdbot\n\n")
         types_file.write("if TYPE_CHECKING:\n    from typing import Self\n\n")
         types_file.write(
-            """class TlObject:
+            """class TlObject(HasDict):
     \"\"\"Base class for TL Objects
 
     Objects created by ``from_dict`` keep the received data and decode each field the first time it is read.
+    Reading ``__dict__`` decodes all of them, so it always has every field.
     \"\"\"
 
     _fields: dict = {}
 
     if not TYPE_CHECKING:  # type checkers know the fields from __init__
 
+        @property
+        def __dict__(self):
+            self._decode_fields()
+            return get_dict(self)
+
         def __getattr__(self, name):
             # Python calls this only after the normal lookup fails, so decoded
             # fields and objects created by __init__ never reach it.
-            d = self.__dict__
+            d = get_dict(self)
             if "_raw" in d:
                 if name in self._fields:
                     key, default, decoder = self._fields[name]
@@ -482,7 +489,7 @@ if __name__ == "__main__":
             return object.__getattribute__(self, name)
 
     def _decode_fields(self):
-        d = self.__dict__
+        d = get_dict(self)
         raw = d.get("_raw")
         if raw is None:
             return
@@ -492,7 +499,7 @@ if __name__ == "__main__":
         for name, (key, default, decoder) in self._fields.items():
             if name not in d:
                 value = get(key, default)
-                if decoder is not None:
+                if decoder is not None and value.__class__ is not int:
                     value = default if value is None else decoder(value, client)
                 d[name] = value
         if "extra_id" not in d:
@@ -503,13 +510,11 @@ if __name__ == "__main__":
         if item == "@type":
             return self.getType()
 
-        if item not in self.__dict__ and (item in self._fields or item == "extra_id"):
-            return getattr(self, item)
-
-        return self.__dict__[item]
+        d = get_dict(self)
+        return d[item] if item in d else self.__dict__[item]
 
     def __setitem__(self, item, value):
-        self.__dict__[item] = value
+        get_dict(self)[item] = value
 
     def __bool__(self) -> Literal[True]:  # only Error is false
         return True
@@ -544,7 +549,7 @@ if __name__ == "__main__":
             return None
 
         self = cls.__new__(cls)
-        d = self.__dict__
+        d = get_dict(self)
         d["_raw"] = data
         if client is not None:
             d["_client"] = client

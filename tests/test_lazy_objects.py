@@ -100,3 +100,25 @@ def test_encode_request_matches_obj_to_dict():
         "items": [types.TestString(value="é"), Text("x"), b"\x00\xff", None, 1.5],
     }
     assert utils.json_loads(utils.encode_request(request)) == utils.obj_to_dict(request)
+
+
+def test_undecoded_objects_have_every_field_in_their_dict():
+    # Handlers check fields with "name in update.__dict__" and set their own
+    for tl_type in TL_TYPES:
+        names = {*tl_type._fields, "extra_id"}
+        assert set(vars(tl_type.from_dict({"@type": tl_type.getType()}))) == names
+
+    message = utils.dict_to_obj(make_message())
+    message.settings = {"active": True}
+    assert "chat_id" in message.__dict__
+    assert "sender_user_id" not in message.__dict__
+    assert message.__dict__["id"] == 7
+    assert message.settings == {"active": True}
+
+    assert message.text == "hi"
+    message.content.text.text = "bye"
+    message.__dict__.pop("text")
+    assert message.text == "bye"
+
+    message.__dict__["id"] = 8
+    assert message.id == message["id"] == message.to_dict()["id"] == 8

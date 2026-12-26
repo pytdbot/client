@@ -1,6 +1,6 @@
-from functools import cached_property
-
 import pytdbot
+
+from .instance_dict import cached_property
 
 
 class MessageSenderBoundMethods:

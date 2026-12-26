@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from functools import cached_property
 from typing import Literal
 
 import pytdbot
 
 from .chatActions import ChatActions
+from .instance_dict import cached_property
 
 
 class MessageBoundMethods:

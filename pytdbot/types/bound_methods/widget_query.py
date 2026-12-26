@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from functools import cached_property
-
 import pytdbot
+
+from .instance_dict import cached_property
 
 
 class WidgetQueryBoundMethods:
