@@ -7,7 +7,7 @@ import sys
 from ctypes import CDLL, c_char_p, c_double, c_int
 from logging import getLogger
 
-from ..utils import JSON_ENCODER, json_dumps, json_loads
+from ..utils import JSON_ENCODER, encode_request, json_dumps, json_loads
 
 logger = getLogger(__name__)
 
@@ -146,14 +146,10 @@ class TdJson:
         if client_id is None:
             raise ValueError("client_id is required")
 
-        self._td_send(
-            client_id,
-            json_dumps(
-                data,
-                encode=True,
-                null_terminated=True,
-            ),
-        )
+        request = encode_request(data)
+        if JSON_ENCODER == "orjson":  # c_char_p needs a null-terminated string
+            request += b"\0"
+        self._td_send(client_id, request)
 
     def execute(self, data: dict) -> None | dict:
         """Executes a TDLib request

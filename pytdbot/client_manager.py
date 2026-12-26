@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor
+from threading import Semaphore, Thread, main_thread
 
 import pytdbot
 
@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 _RECEIVE_TIMEOUT = 0.1
 _RECEIVE_BATCH_SIZE = 32
+_MAX_PENDING_BATCHES = 2
 
 
 class ClientManager:
@@ -191,40 +192,80 @@ class ClientManager:
             timeout = 0.0
         return batch
 
+    def __receive_updates(self, stopped: asyncio.Future, slots: Semaphore) -> None:
+        # Runs in its own thread. The slots stop it from decoding more updates
+        # than the event loop can process; TDLib keeps the rest.
+        error = None
+        try:
+            while not self.__should_exit and main_thread().is_alive():
+                if not slots.acquire(timeout=_RECEIVE_TIMEOUT):
+                    continue
+                batch = self.__receive_batch()
+                if batch:
+                    self.loop.call_soon_threadsafe(self.__process_batch, batch, slots)
+                else:
+                    slots.release()
+        except Exception as exc:
+            error = exc
+
+        def finish() -> None:
+            if stopped.done():
+                return
+            if error is None:
+                stopped.set_result(None)
+            else:
+                stopped.set_exception(error)
+
+        try:
+            self.loop.call_soon_threadsafe(finish)
+        except RuntimeError:  # the event loop is closed
+            pass
+
+    def __process_batch(self, batch: list[dict], slots: Semaphore) -> None:
+        try:
+            for update in batch:
+                if self.__should_exit:
+                    break
+                if not isinstance(update, dict):
+                    logger.warning("Received an invalid TDLib response")
+                    continue
+                client_id = update.get("@client_id")
+                if not isinstance(client_id, int):
+                    logger.debug("Received TDLib response without a client ID")
+                    continue
+                client = self.__clients.get(client_id)
+                if client is None:
+                    logger.warning("Unknown client ID in update: %s", client_id)
+                    continue
+                try:
+                    client._receive_update(update)
+                except Exception:
+                    logger.exception("Failed to process %s", update.get("@type"))
+        finally:
+            slots.release()
+
     async def __td_receiver_loop(self) -> None:
-        with ThreadPoolExecutor(
-            max_workers=1, thread_name_prefix="ClientManager"
-        ) as executor:
-            try:
-                logger.info("ClientManager started")
-
-                while not self.__should_exit:
-                    batch = await self.loop.run_in_executor(
-                        executor, self.__receive_batch
-                    )
-                    if self.__should_exit:
-                        break
-                    for update in batch:
-                        if not isinstance(update, dict):
-                            logger.warning("Received an invalid TDLib response")
-                            continue
-                        client_id = update.get("@client_id")
-                        if not isinstance(client_id, int):
-                            logger.debug("Received TDLib response without a client ID")
-                            continue
-                        client = self.__clients.get(client_id)
-                        if client is not None:
-                            self.loop.create_task(client.process_update(update))
-                        else:
-                            logger.warning("Unknown client ID in update: %s", client_id)
-
-            except Exception:
-                logger.exception("Error in td_receiver")
-            finally:
-                self.is_running = False
-                for client in self.__clients.values():
-                    client._on_receiver_stopped()
-                logger.debug("ClientManager stopped")
+        stopped = self.loop.create_future()
+        receiver = Thread(
+            target=self.__receive_updates,
+            args=(stopped, Semaphore(_MAX_PENDING_BATCHES)),
+            name="ClientManager",
+        )
+        receiver.start()
+        try:
+            logger.info("ClientManager started")
+            await stopped
+        except Exception:
+            logger.exception("Error in td_receiver")
+        finally:
+            self.__should_exit = True
+            # TDLib must not be read from two threads, so wait for this one.
+            # It checks the flag at least every _RECEIVE_TIMEOUT seconds.
+            receiver.join()
+            self.is_running = False
+            for client in self.__clients.values():
+                client._on_receiver_stopped()
+            logger.debug("ClientManager stopped")
 
     async def close(self, close_all_clients: bool = False) -> bool:
         """Close the Client Manager

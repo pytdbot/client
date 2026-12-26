@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from importlib import import_module
 from importlib import reload as reload_module
 from inspect import iscoroutinefunction
+from itertools import count
 from json import dumps
 from logging import DEBUG, getLogger
 from os.path import join as join_path
@@ -34,8 +35,8 @@ from .utils import (
     create_extra_id,
     deepdiff,
     dict_to_obj,
+    encode_request,
     get_bot_id_from_token,
-    json_dumps,
     json_loads,
     obj_to_dict,
     obj_to_json,
@@ -228,11 +229,14 @@ class Client(Decorators, Methods):
         self._current_command_handlers: dict[str, tuple] = {}
         self._current_prefix_handlers: tuple = ()
         self.__command_dispatcher = None
+        self.__request_id_prefix = create_extra_id(4)
+        self.__request_ids = count(1)
         self._results: dict[str, asyncio.Future] = {}
         self.__message_results: dict[tuple[int, int], asyncio.Future] = {}
         self.__pending_message_responses: dict[int, _PendingMessageResponses] = {}
         self._workers_tasks = None
         self.__stop_task = None
+        self.__tasks: set[asyncio.Task] = set()
         self.__wait_login: asyncio.Event = None
         self.__authorization_state: str = None
         self.__cache = {"is_coro_filter": {}}
@@ -644,33 +648,7 @@ class Client(Decorators, Methods):
         if handlers is None:
             return
 
-        for handler in handlers:
-            try:
-                if handler.filter is not None:
-                    filter_function = handler.filter.func
-
-                    if client.is_coro_filter(filter_function):
-                        if not await filter_function(client, message):
-                            continue
-                    elif not filter_function(client, message):
-                        continue
-
-                if client.default_handlers_timeout is None and handler.timeout is None:
-                    await handler(client, message)
-                else:
-                    timeout = handler.timeout or client.default_handlers_timeout
-                    try:
-                        await asyncio.wait_for(
-                            handler(client, message), timeout=timeout
-                        )
-                    except asyncio.TimeoutError:
-                        client.logger.warning(
-                            f"Command handler {handler} timed out after {timeout} seconds"
-                        )
-            except StopHandlers as e:
-                raise e
-            except Exception:
-                client.logger.exception(f"Exception in {handler}")
+        await client.__run_handlers(handlers, message, message, "Command handler")
 
     async def invoke(
         self,
@@ -696,7 +674,8 @@ class Client(Decorators, Methods):
             :class:`~pytdbot.types.Result`
         """
 
-        request = obj_to_dict(request)
+        # TL objects inside the request are converted while it is being encoded
+        request = dict(request) if type(request) is dict else obj_to_dict(request)
         request_method = request["@type"].lower()
         is_debug = self.logger.isEnabledFor(DEBUG)
         is_chat_attempted_load = request_method == "getchat"
@@ -705,10 +684,10 @@ class Client(Decorators, Methods):
         while True:
             if self.__closed_event is not None and self.__closed_event.is_set():
                 raise RuntimeError("Client is closed")
-            request_id = create_extra_id()
+            request_id = f"{self.__request_id_prefix}{next(self.__request_ids):x}"
             request["@extra"] = {"id": request_id}
             if is_debug:
-                self.logger.debug("Sending: %s", dumps(request, indent=4))
+                self.logger.debug("Sending: %s", dumps(obj_to_dict(request), indent=4))
 
             future = asyncio.get_running_loop().create_future()
             self._results[request_id] = future
@@ -764,9 +743,9 @@ class Client(Decorators, Methods):
                 if not isinstance(chat, types.Error):
                     self.logger.debug(f"Chat {chat_id} is loaded")
 
-                    reply_to_message_id = (request.get("reply_to") or {}).get(
-                        "message_id", 0
-                    )
+                    reply_to_message_id = (
+                        obj_to_dict(request.get("reply_to")) or {}
+                    ).get("message_id", 0)
 
                     # if the request is a reply to another message
                     # load the replied message to avoid "Message not found"
@@ -1028,10 +1007,11 @@ class Client(Decorators, Methods):
             try:
                 reply = await self.__nc.request(
                     self.__requests_subject,
-                    json_dumps(request, encode=True),
+                    encode_request(request),
                     timeout=None,
                 )
-                await self.__on_update(reply)
+                # Errors are raised to the caller of this request
+                self._receive_update(json_loads(reply.data))
             finally:
                 if task is not None:
                     self.__nats_requests.discard(task)
@@ -1164,9 +1144,37 @@ class Client(Decorators, Methods):
             return is_coro
 
     async def process_update(self, update: dict) -> None:
+        update_obj = self.__dispatch_update(update)
+        if update_obj is not None:
+            await self._handle_update(update_obj)
+
+    def _receive_update(self, update: dict) -> None:
+        """Process an update without waiting for its handlers"""
+
+        if type(self).process_update is not Client.process_update:
+            # A subclass wants to see every update
+            self.__create_task(self.process_update(update))
+            return
+
+        update_obj = self.__dispatch_update(update)
+        if update_obj is not None:
+            self.__create_task(self._handle_update(update_obj))
+
+    def __create_task(self, coro) -> None:
+        # The event loop keeps only weak references to its tasks
+        task = self.loop.create_task(coro)
+        self.__tasks.add(task)
+        task.add_done_callback(self.__tasks.discard)
+
+    def __dispatch_update(self, update: dict) -> types.TlObject | None:
+        """Resolve request results, run internal handlers and queue the update
+
+        Returns the update if there is no queue and the caller has to handle it
+        """
+
         if not update:
             self.logger.warning("Received None update")
-            return
+            return None
 
         is_debug = self.logger.isEnabledFor(DEBUG)
 
@@ -1192,80 +1200,61 @@ class Client(Decorators, Methods):
             elif update["@type"] == "error" and "option" in extra:
                 self.logger.error(f"{extra['option']}: {update['message']}")
 
-            return
+            return None
 
         if is_debug:
             self.logger.debug(f"Received: {obj_to_json(update, indent=4)}")
 
         update_type = update.get("@type")
-        handler = self.__local_handlers.get(update_type)
-        queued = self.__is_queue_worker
-        if handler is not None:
-            update_obj = dict_to_obj(update, self)
-            self.loop.create_task(handler(update_obj))
+        update_obj = None
 
-        if queued and self.queue.full():
+        handler = self.__local_handlers.get(update_type)
+        if handler is not None and (
+            update_type != "updateUser" or self.__is_own_user(update.get("user"))
+        ):
+            update_obj = dict_to_obj(update, self)
+            coro = handler(update_obj)
+            if coro is not None:
+                self.__create_task(coro)
+
+        has_handlers = update_type in self._current_handlers
+
+        if not self.__is_queue_worker:
+            if not has_handlers:
+                return None
+            return dict_to_obj(update, self) if update_obj is None else update_obj
+
+        # Updates that nobody handles must not take the place of those that
+        # somebody does. One is queued only when nothing else is waiting, so a
+        # handler which is registered before it is dispatched still gets it.
+        if not has_handlers and not self.queue.empty():
+            return None
+
+        if self.queue.full():
             if not self.__update_queue_full:
                 self.logger.warning(
                     "Update queue full. Dropping updates for user handlers."
                 )
                 self.__update_queue_full = True
-            return
+            return None
 
-        if queued or update_type in self._current_handlers:
-            if handler is None:
-                update_obj = dict_to_obj(update, self)
-            if queued:
-                self.queue.put_nowait(update_obj)
-            else:
-                await self._handle_update(update_obj)
+        self.queue.put_nowait(
+            dict_to_obj(update, self) if update_obj is None else update_obj
+        )
+        return None
+
+    def __is_own_user(self, user: dict | None) -> bool:
+        return bool(
+            self.is_authenticated and self.me and user and user.get("id") == self.me.id
+        )
 
     def get_inner_object(self, update: types.TlObject):
         if isinstance(update, types.UpdateNewMessage):
             return update.message
         return update
 
-    async def __run_initializers(self, update):
-        inner_object = self.get_inner_object(update)
-
-        for initializer in self._current_handlers["initializer"]:
-            try:
-                handler_value = inner_object if initializer.inner_object else update
-
-                if initializer.filter is not None:
-                    filter_function = initializer.filter.func
-
-                    if self.is_coro_filter(filter_function):
-                        if not await filter_function(self, handler_value):
-                            continue
-                    elif not filter_function(self, handler_value):
-                        continue
-
-                if (
-                    self.default_handlers_timeout is None
-                    and initializer.timeout is None
-                ):
-                    await initializer(self, handler_value)
-                else:
-                    timeout = initializer.timeout or self.default_handlers_timeout
-                    try:
-                        await asyncio.wait_for(
-                            initializer(self, handler_value),
-                            timeout=timeout,
-                        )
-                    except asyncio.TimeoutError:
-                        self.logger.warning(
-                            f"Initializer {initializer} timed out after {timeout} seconds"
-                        )
-            except StopHandlers as e:
-                raise e
-            except Exception:
-                self.logger.exception(f"Initializer {initializer} failed")
-
-    async def __run_handlers(self, update):
-        inner_object = self.get_inner_object(update)
-
-        for handler in self._current_handlers[update.getType()]:
+    async def __run_handlers(self, handlers, update, inner_object, name: str) -> None:
+        for handler in handlers:
             try:
                 handler_value = inner_object if handler.inner_object else update
 
@@ -1277,76 +1266,52 @@ class Client(Decorators, Methods):
                     elif not filter_function(self, handler_value):
                         continue
 
-                if self.default_handlers_timeout is None and handler.timeout is None:
-                    await handler(self, handler_value)
+                timeout = handler.timeout or self.default_handlers_timeout
+                if timeout is None:
+                    await handler.func(self, handler_value)
                 else:
-                    timeout = handler.timeout or self.default_handlers_timeout
                     try:
                         await asyncio.wait_for(
-                            handler(self, handler_value), timeout=timeout
+                            handler.func(self, handler_value), timeout=timeout
                         )
                     except asyncio.TimeoutError:
                         self.logger.warning(
-                            f"Handler {handler} timed out after {timeout} seconds"
+                            f"{name} {handler} timed out after {timeout} seconds"
                         )
-            except StopHandlers as e:
-                raise e
+            except StopHandlers:
+                raise
             except Exception:
-                self.logger.exception(f"Exception in {handler}")
-
-    async def __run_finalizers(self, update):
-        inner_object = self.get_inner_object(update)
-
-        for finalizer in self._current_handlers["finalizer"]:
-            try:
-                handler_value = inner_object if finalizer.inner_object else update
-
-                if finalizer.filter is not None:
-                    filter_function = finalizer.filter.func
-
-                    if self.is_coro_filter(filter_function):
-                        if not await filter_function(self, handler_value):
-                            continue
-                    elif not filter_function(self, handler_value):
-                        continue
-
-                if self.default_handlers_timeout is None and finalizer.timeout is None:
-                    await finalizer(self, handler_value)
-                else:
-                    try:
-                        timeout = finalizer.timeout or self.default_handlers_timeout
-                        await asyncio.wait_for(
-                            finalizer(self, handler_value),
-                            timeout=timeout,
-                        )
-                    except asyncio.TimeoutError:
-                        self.logger.warning(
-                            f"Finalizer {finalizer} timed out after {timeout} seconds"
-                        )
-            except StopHandlers as e:
-                raise e
-            except Exception:
-                self.logger.exception(f"Finalizer {finalizer} failed")
+                self.logger.exception(f"Exception in {name} {handler}")
 
     async def _handle_update(self, update):
-        if update.getType() in self._current_handlers:
-            if (
-                not self.user_bot
-                and isinstance(update, types.UpdateNewMessage)
-                and not isinstance(
-                    update.message.content, self.allow_outgoing_message_types
-                )
-                and update.message.is_outgoing
-            ):
-                return
+        update_type = update.getType()
+        if update_type not in self._current_handlers:
+            return
 
-            try:
-                await self.__run_initializers(update)
-                await self.__run_handlers(update)
-            except StopHandlers:
-                pass
-            finally:
-                await self.__run_finalizers(update)
+        if (
+            not self.user_bot
+            and isinstance(update, types.UpdateNewMessage)
+            and update.message.is_outgoing
+            and not isinstance(
+                update.message.content, self.allow_outgoing_message_types
+            )
+        ):
+            return
+
+        inner_object = self.get_inner_object(update)
+        try:
+            if initializers := self._current_handlers["initializer"]:
+                await self.__run_handlers(
+                    initializers, update, inner_object, "Initializer"
+                )
+            await self.__run_handlers(
+                self._current_handlers[update_type], update, inner_object, "Handler"
+            )
+        except StopHandlers:
+            pass
+        finally:
+            if finalizers := self._current_handlers["finalizer"]:
+                await self.__run_handlers(finalizers, update, inner_object, "Finalizer")
 
     async def _queue_update_worker(self):
         while self.is_running:
@@ -1474,7 +1439,7 @@ class Client(Decorators, Methods):
             f"Connection state changed to {self.connection_state.removeprefix('connectionState')}"
         )
 
-    async def __handle_update_message_succeeded(
+    def __handle_update_message_succeeded(
         self, update: types.UpdateMessageSendSucceeded
     ):
         self.__resolve_message_send(
@@ -1587,7 +1552,10 @@ class Client(Decorators, Methods):
             await self.process_update(obj_to_dict(update))
 
     async def __on_update(self, update):
-        self.loop.create_task(self.process_update(json_loads(update.data)))
+        try:
+            self._receive_update(json_loads(update.data))
+        except Exception:
+            self.logger.exception("Failed to process an update from TDLib Server")
 
     async def __handle_update_user(self, update: types.UpdateUser):
         if self.is_authenticated and self.me and update.user.id == self.me.id:

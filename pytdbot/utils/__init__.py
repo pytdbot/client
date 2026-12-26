@@ -12,6 +12,7 @@ __all__ = [
     "load_callback_data",
     "deepdiff",
     "dict_to_obj",
+    "encode_request",
     "obj_to_dict",
     "obj_to_json",
     "RETRY_AFTER_PREFEX",
@@ -94,7 +95,7 @@ from .json_utils import (
     json_loads,
     load_callback_data,
 )
-from .obj_encoder import dict_to_obj, obj_to_dict, obj_to_json
+from .obj_encoder import dict_to_obj, encode_request, obj_to_dict, obj_to_json
 from .rich_converter import (
     rich_message_to_html,
 )

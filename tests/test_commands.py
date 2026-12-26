@@ -31,6 +31,7 @@ class CommandClientStub:
     # and __dispatch_commands must stay a staticmethod
     _Client__dispatch_commands = staticmethod(Client._Client__dispatch_commands)
     _Client__ensure_command_dispatcher = Client._Client__ensure_command_dispatcher
+    _Client__run_handlers = Client._Client__run_handlers
 
     def __init__(self, default_handlers_timeout=None):
         self.default_handlers_timeout = default_handlers_timeout

@@ -198,40 +198,37 @@ def generate_to_dict_return(args):
     return ", ".join(args_list)
 
 
-def generate_from_dict_body(args):
-    lines = []
+def generate_fields(args):
+    """Generate the table used by ``TlObject`` to decode fields on first access.
+
+    Each entry is ``attribute: (key in the received data, default, decoder)``
+    """
+
+    fields = []
     for arg_name, arg_data in args.items():
         name = arg_name + "_" if arg_name in keyword.kwlist else arg_name
         arg_type = getArgTypePython(arg_data["type"])
         default = generate_arg_default(arg_type)
 
         if arg_type == "int":  # int64 fields arrive as JSON strings
-            lines.append(
-                f'v = data.get("{arg_name}")\n{indent * 2}'
-                f'd["{name}"] = v if v.__class__ is int else ({default} if v is None else int(v))'
-            )
+            decoder = "_decode_int"
         elif arg_type == "bytes":
-            lines.append(
-                f'v = data.get("{arg_name}")\n{indent * 2}'
-                f'd["{name}"] = b64decode(v) if v.__class__ is str else ({default} if v is None else v)'
-            )
+            decoder = "_decode_bytes"
         elif arg_type.startswith("list[") or arg_type == "list":
             if arg_data["type"] in ("vector<int64>", "(vector int64)"):
-                item = "int(x) if x.__class__ is str else x"
+                decoder = "_decode_int_list"
             elif arg_type == "list[bytes]":
-                item = "b64decode(x) if x.__class__ is str else x"
+                decoder = "_decode_bytes_list"
             else:
-                item = "_decode(x, client)"
-            lines.append(
-                f'v = data.get("{arg_name}")\n{indent * 2}'
-                f'd["{name}"] = [{item} for x in v] if v is not None else {default}'
-            )
+                decoder = "_decode"
         elif arg_type in ("bool", "str", "float"):
-            lines.append(f'd["{name}"] = data.get("{arg_name}", {default})')
+            decoder = "None"
         else:  # nested TlObject
-            lines.append(f'd["{name}"] = _decode(data.get("{arg_name}"), client)')
+            decoder = "_decode"
 
-    return f"\n{indent * 2}".join(lines)
+        fields.append(f'"{name}": ("{arg_name}", {default}, {decoder})')
+
+    return ", ".join(fields)
 
 
 def generate_function_invoke_args(args):
@@ -310,23 +307,11 @@ types_template = """class {class_name}({inherited_class}):
         return "{class_type_name}"
 
     def to_dict(self) -> dict:
+        if "_raw" in self.__dict__:
+            self._decode_fields()
         return {{{to_dict_return}}}
 
-    @classmethod
-    def from_dict(cls, data: dict, client: pytdbot.Client | None = None) -> {class_name} | None:
-        if not data:
-            return None
-
-        self = cls.__new__(cls)
-
-        d = self.__dict__
-        {from_dict_body}
-        d["extra_id"] = data.get("@extra")
-
-        if client is not None:
-            d["_client"] = client
-
-        return self"""
+    _fields = {{{fields}}}"""
 
 
 def generate_types(f, types, updates, classes):
@@ -335,7 +320,7 @@ def generate_types(f, types, updates, classes):
             args_def = generate_args_def(type_data["args"], classes)
             self_args = generate_self_args(type_data["args"], classes)
             to_return_dict = generate_to_dict_return(type_data["args"])
-            from_dict_body = generate_from_dict_body(type_data["args"])
+            fields = generate_fields(type_data["args"])
             class_name = to_camel_case(type_name, is_class=True)
 
             f.write(
@@ -351,7 +336,7 @@ def generate_types(f, types, updates, classes):
                     self_args=self_args,
                     type_name=type_name,
                     to_dict_return=to_return_dict,
-                    from_dict_body=from_dict_body,
+                    fields=fields,
                 )
                 + "\n\n"
             )
@@ -447,19 +432,72 @@ if __name__ == "__main__":
 
     with open("pytdbot/types/td_types.py", "w", encoding="utf-8") as types_file:
         types_file.write("from __future__ import annotations\n")
-        types_file.write("from typing import Literal\n")
+        types_file.write("from typing import TYPE_CHECKING, Literal\n")
         types_file.write("from base64 import b64decode\n")
         types_file.write(
             f"from .bound_methods import {', '.join(set(bound_methods_class.values()))}\n"
         )
         types_file.write("import pytdbot\n\n")
+        types_file.write("if TYPE_CHECKING:\n    from typing import Self\n\n")
         types_file.write(
             """class TlObject:
-    \"\"\"Base class for TL Objects\"\"\"
+    \"\"\"Base class for TL Objects
+
+    Objects created by ``from_dict`` keep the received data and decode each field the first time it is read.
+    \"\"\"
+
+    _fields: dict = {}
+
+    if not TYPE_CHECKING:  # type checkers know the fields from __init__
+
+        def __getattr__(self, name):
+            # Python calls this only after the normal lookup fails, so decoded
+            # fields and objects created by __init__ never reach it.
+            d = self.__dict__
+            if "_raw" in d:
+                if name in self._fields:
+                    key, default, decoder = self._fields[name]
+                    value = d["_raw"].get(key, default)
+                    if decoder is not None:
+                        value = (
+                            default
+                            if value is None
+                            else decoder(value, d.get("_client"))
+                        )
+                    d[name] = value
+                    return value
+
+                if name == "extra_id":
+                    value = d[name] = d["_raw"].get("@extra")
+                    return value
+
+            # Raises the usual error, or the original one if a property raised it
+            return object.__getattribute__(self, name)
+
+    def _decode_fields(self):
+        d = self.__dict__
+        raw = d.get("_raw")
+        if raw is None:
+            return
+
+        client = d.get("_client")
+        get = raw.get
+        for name, (key, default, decoder) in self._fields.items():
+            if name not in d:
+                value = get(key, default)
+                if decoder is not None:
+                    value = default if value is None else decoder(value, client)
+                d[name] = value
+        if "extra_id" not in d:
+            d["extra_id"] = get("@extra")
+        d.pop("_raw", None)
 
     def __getitem__(self, item):
         if item == "@type":
             return self.getType()
+
+        if item not in self.__dict__ and (item in self._fields or item == "extra_id"):
+            return getattr(self, item)
 
         return self.__dict__[item]
 
@@ -492,8 +530,19 @@ if __name__ == "__main__":
         raise NotImplementedError
 
     @classmethod
-    def from_dict(cls, data: dict):
-        raise NotImplementedError\n\n\n_type_lookup: dict = {}
+    def from_dict(
+        cls, data: dict, client: pytdbot.Client | None = None
+    ) -> Self | None:
+        if not data:
+            return None
+
+        self = cls.__new__(cls)
+        d = self.__dict__
+        d["_raw"] = data
+        if client is not None:
+            d["_client"] = client
+
+        return self\n\n\n_type_lookup: dict = {}
 
 
 def _decode(value, client):
@@ -515,7 +564,23 @@ def _decode(value, client):
     if value_class is list:
         return [_decode(item, client) for item in value]
 
-    return value\n\n"""
+    return value
+
+
+def _decode_int(value, client):
+    return value if value.__class__ is int else int(value)
+
+
+def _decode_bytes(value, client):
+    return b64decode(value) if value.__class__ is str else value
+
+
+def _decode_int_list(value, client):
+    return [int(x) if x.__class__ is str else x for x in value]
+
+
+def _decode_bytes_list(value, client):
+    return [b64decode(x) if x.__class__ is str else x for x in value]\n\n"""
         )
 
         generate_classes(types_file, tl_json["classes"])
