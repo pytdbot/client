@@ -84,8 +84,8 @@ class TlObject:
     def __setitem__(self, item, value):
         self.__dict__[item] = value
 
-    def __bool__(self):
-        return not isinstance(self, Error)
+    def __bool__(self) -> Literal[True]:  # only Error is false
+        return True
 
     @property
     def is_error(self):  # for backward compatibility
@@ -1567,6 +1567,9 @@ class Error(TlObject):
         r"""Error code; subject to future changes\. If the error code is 406, the error message must not be processed in any way and must not be displayed to the user"""
         self.message = message
         r"""Error message; subject to future changes"""
+
+    def __bool__(self) -> Literal[False]:
+        return False
 
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))

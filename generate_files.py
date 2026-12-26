@@ -284,6 +284,12 @@ def generate_classes(f, classes):
         )
 
 
+# With the exact values, type checkers know the type after "if not result:"
+error_bool = """
+    def __bool__(self) -> Literal[False]:
+        return False
+"""
+
 types_template = """class {class_name}({inherited_class}):
     r\"\"\"{docstring}
 {docstring_args}
@@ -291,7 +297,7 @@ types_template = """class {class_name}({inherited_class}):
 
     def __init__({init_args}) -> None:
         {self_args}
-
+{bool}
     def __str__(self):
         return str(pytdbot.utils.obj_to_json(self, indent=4))
 
@@ -334,6 +340,7 @@ def generate_types(f, types, updates, classes):
                     docstring_args=generate_function_docstring_args(type_data),
                     init_args=args_def,
                     self_args=self_args,
+                    bool=error_bool if class_name == "Error" else "",
                     type_name=type_name,
                     to_dict_return=to_return_dict,
                     fields=fields,
@@ -504,8 +511,8 @@ if __name__ == "__main__":
     def __setitem__(self, item, value):
         self.__dict__[item] = value
 
-    def __bool__(self):
-        return not isinstance(self, Error)
+    def __bool__(self) -> Literal[True]:  # only Error is false
+        return True
 
     @property
     def is_error(self): # for backward compatibility
