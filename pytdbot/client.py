@@ -237,6 +237,7 @@ class Client(Decorators, Methods):
         self._workers_tasks = None
         self.__stop_task = None
         self.__tasks: set[asyncio.Task] = set()
+        self.__login_error: AuthorizationError | None = None
         self.__wait_login: asyncio.Event = None
         self.__authorization_state: str = None
         self.__cache = {"is_coro_filter": {}}
@@ -309,6 +310,7 @@ class Client(Decorators, Methods):
             self.__closed_event = asyncio.Event()
             self.__is_closing = False
             self.__stop_task = None
+            self.__login_error = None
 
             if self.is_nats:
                 await self.__start_nats()
@@ -346,6 +348,8 @@ class Client(Decorators, Methods):
 
         if wait_login and self.__wait_login:
             await self.__wait_login.wait()
+            if self.__login_error is not None:
+                raise self.__login_error
 
     def add_handler(
         self,
@@ -917,6 +921,8 @@ class Client(Decorators, Methods):
                     self.client_id = None
                     self.__owns_client_manager = False
                 self.__idle_event.set()
+                if self.__wait_login:
+                    self.__wait_login.set()
         self.logger.info("Instance closed")
         return True
 
@@ -1267,12 +1273,14 @@ class Client(Decorators, Methods):
                         continue
 
                 timeout = handler.timeout or self.default_handlers_timeout
-                if timeout is None:
+                if timeout is None or handler is self.__command_dispatcher:
+                    # Commands have their own timeouts
                     await handler.func(self, handler_value)
                 else:
                     try:
                         await asyncio.wait_for(
-                            handler.func(self, handler_value), timeout=timeout
+                            self.__call_handler(handler, handler_value, name),
+                            timeout=timeout,
                         )
                     except asyncio.TimeoutError:
                         self.logger.warning(
@@ -1280,8 +1288,29 @@ class Client(Decorators, Methods):
                         )
             except StopHandlers:
                 raise
+            except asyncio.CancelledError:
+                if self.__is_closing or self.__is_task_cancelled():
+                    raise
+                # Something the handler was waiting for is cancelled, not the
+                # handler itself. Without this the worker would silently exit.
+                self.logger.exception(f"{name} {handler} awaited a cancelled task")
             except Exception:
                 self.logger.exception(f"Exception in {name} {handler}")
+
+    async def __call_handler(self, handler, handler_value, name: str) -> None:
+        try:
+            await handler.func(self, handler_value)
+        except asyncio.TimeoutError:
+            # Raised by the handler itself, its own timeout did not expire
+            self.logger.exception(f"Exception in {name} {handler}")
+
+    def __is_task_cancelled(self) -> bool:
+        task = asyncio.current_task()
+        if sys.version_info >= (3, 11):
+            return task is None or task.cancelling() > 0
+        # Python 3.10 cannot tell the difference, but workers are canceled only
+        # when the client is closing
+        return task not in (self._workers_tasks or ())
 
     async def _handle_update(self, update):
         update_type = update.getType()
@@ -1311,7 +1340,12 @@ class Client(Decorators, Methods):
             pass
         finally:
             if finalizers := self._current_handlers["finalizer"]:
-                await self.__run_handlers(finalizers, update, inner_object, "Finalizer")
+                try:
+                    await self.__run_handlers(
+                        finalizers, update, inner_object, "Finalizer"
+                    )
+                except StopHandlers:
+                    pass
 
     async def _queue_update_worker(self):
         while self.is_running:
@@ -1357,8 +1391,18 @@ class Client(Decorators, Methods):
             application_version=f"Pytdbot {pytdbot.__version__}",
         )
         if isinstance(res, types.Error):
+            await self.__fail_login(res.message)
+
+    async def __fail_login(self, message: str) -> None:
+        error = AuthorizationError(message)
+        if self.__wait_login is not None and not self.__wait_login.is_set():
+            # start() is waiting for the login and raises the error to the caller
+            self.logger.error(f"Login failed: {message}")
+            self.__login_error = error
             await self.stop()
-            raise AuthorizationError(res.message)
+        else:
+            await self.stop()
+            raise error
 
     async def _set_options(self):
         if not isinstance(self.td_options, dict):
@@ -1413,16 +1457,16 @@ class Client(Decorators, Methods):
             self.__idle_event.clear()
 
             self.me = await self.getMe()
-            if isinstance(self.me, types.Error):
-                self.logger.error(f"Get me error: {self.me.message}")
-
             if self.__wait_login:
                 self.__wait_login.set()
 
-            self.logger.info(
-                f"Logged in as {self.me.first_name} "
-                f"{str(self.me.id) if not self.me.usernames else '@' + self.me.usernames.editable_username}"
-            )
+            if isinstance(self.me, types.Error):
+                self.logger.error(f"Get me error: {self.me.message}")
+            else:
+                self.logger.info(
+                    f"Logged in as {self.me.first_name} "
+                    f"{str(self.me.id) if not self.me.usernames else '@' + self.me.usernames.editable_username}"
+                )
 
         if self.authorization_state == "authorizationStateClosing":
             self.__is_closing = True
@@ -1582,8 +1626,7 @@ class Client(Decorators, Methods):
         res = await self.checkAuthenticationBotToken(token=self.__token)
 
         if isinstance(res, types.Error):
-            await self.stop()
-            raise AuthorizationError(res.message)
+            await self.__fail_login(res.message)
 
     async def __stop_client(self) -> None:
         self.is_authenticated = False

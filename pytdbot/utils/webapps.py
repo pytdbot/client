@@ -54,7 +54,7 @@ def parse_webapp_data(
 
     # In Python 3.8.7 or earlier, parse_qs treats ';' as query separator in addition to '&'
     # Which may cause issues with the hash validation
-    data = parse_qs(init_data)
+    data = parse_qs(init_data, keep_blank_values=True)
 
     data = {k: v[0] for k, v in data.items()}
 
