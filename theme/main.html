@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% macro toc_list(items, depth=1) %}<ul>{% for item in items %}<li><a href="{{ item.url }}">{{ item.title }}</a>{% if item.children and depth < 2 %}{{ toc_list(item.children, depth + 1) }}{% endif %}</li>{% endfor %}</ul>{% endmacro %}
+{% block body %}
+{% set outline = page.toc.items[0].children if page.toc.items|length == 1 else page.toc.items %}
+{% set has_outline = outline and "toc" not in hidden %}
+{# Generated reference pages are not in the nav, they belong to the API reference. #}
+{% set current = namespace(section=none) %}
+{% for item in nav if item.children %}{% if item.active or (page.url.startswith("reference/") and item.title == "API reference") %}{% set current.section = item %}{% endif %}{% endfor %}
+<div class="page{% if not current.section %} no-nav{% endif %}{% if not has_outline %} no-toc{% endif %}">
+  {% if current.section %}
+  <nav class="side" aria-label="{{ current.section.title }}">{{ section_nav(current.section) }}</nav>
+  {% endif %}
+  <main id="page">
+    {% if has_outline %}
+    <details class="toc-small"><summary>On this page</summary>{{ toc_list(outline) }}</details>
+    {% endif %}
+    <article class="prose">{{ page.content }}</article>
+    {% if current.section and not page.url.startswith("reference/") and (page.previous_page or page.next_page) %}
+    <nav class="pager" aria-label="Previous and next">
+      {% if page.previous_page and not page.previous_page.is_homepage %}<a rel="prev" href="{{ page.previous_page.url|url }}"><span>Previous</span>{{ page.previous_page.title }}</a>{% endif %}
+      {% if page.next_page %}<a rel="next" href="{{ page.next_page.url|url }}"><span>Next</span>{{ page.next_page.title }}</a>{% endif %}
+    </nav>
+    {% endif %}
+  </main>
+  {% if has_outline %}
+  <nav class="toc" aria-label="On this page"><h2>On this page</h2>{{ toc_list(outline) }}</nav>
+  {% endif %}
+</div>
+{% endblock %}

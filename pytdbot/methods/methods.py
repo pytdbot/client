@@ -235,7 +235,7 @@ class Methods(TDLibFunctions):
                 Text to send
 
             entities (``list``, *optional*):
-                List of ``TextEntity`` objects to parse in the text. If you want to send a text with formatting, use ```parse_mode``` instead
+                List of ``TextEntity`` objects to parse in the text. If you want to send a text with formatting, use ``parse_mode`` instead
 
             parse_mode (``str``, *optional*):
                 Mode for parsing entities. Default is ``markdown``

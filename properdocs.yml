@@ -1,81 +1,58 @@
 site_name: Pytdbot
 site_url: !ENV [SITE_URL, https://pytdbot.pages.dev/]
-site_description: Async TDLib wrapper for Telegram bots and userbots
+site_description: The documentation of Pytdbot, an async Python library for Telegram bots and user accounts, built on TDLib.
 site_author: AYMEN
 repo_url: https://github.com/pytdbot/client
-repo_name: pytdbot/client
 edit_uri: ""
-copyright: Copyright &copy; 2022–2026 Pytdbot
-
-theme:
-  name: material
-  font: false
-  features:
-    - navigation.tabs
-    - navigation.sections
-    - navigation.instant
-    - navigation.top
-    - content.code.copy
-    - search.suggest
-    - search.highlight
-    - toc.follow
-  palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: custom
-      accent: custom
-      toggle:
-        icon: material/brightness-7
-        name: Dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: custom
-      accent: custom
-      toggle:
-        icon: material/brightness-4
-        name: Light mode
 
 extra:
-  generator: false
+  home_title: Pytdbot - Telegram bots and accounts in async Python
+  tagline: All of Telegram, in async Python.
+  chat_url: https://t.me/pytdbotchat
 
-extra_css:
-  - stylesheets/extra.css
-
-watch:
-  - generate_docs.py
-  - docs_social_hook.py
-  - pytdbot/ai/helpers.json
+theme:
+  name: null
+  custom_dir: theme
+  static_templates:
+    - 404.html
 
 hooks:
-  - docs_social_hook.py
+  - hooks/home.py
+  - hooks/search.py
+  - hooks/social.py
+
+watch:
+  - hooks
+  - theme
+  - pytdbot/ai/helpers.json
+
+exclude_docs: |
+  /snippets/
 
 plugins:
-  - search
   - autorefs
   - gen-files:
       scripts:
-        - generate_docs.py
-  - literate-nav:
-      nav_file: SUMMARY.md
+        - hooks/reference.py
 
 markdown_extensions:
   - admonition
   - attr_list
   - md_in_html
+  - tables
   - toc:
-      permalink: true
+      permalink: "#"
+      permalink_title: Link to this section
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.details
-  - pymdownx.highlight:
-      anchor_linenums: true
+  - pymdownx.highlight
   - pymdownx.inlinehilite
-  - pymdownx.snippets
 
 validation:
   nav:
-    omitted_files: info
+    omitted_files: warn
     not_found: warn
   links:
     not_found: warn
@@ -87,25 +64,51 @@ nav:
   - Home: index.md
   - Getting started:
       - Installation: getting-started/installation.md
-      - Quick start: getting-started/quickstart.md
-      - Userbot: getting-started/userbot.md
+      - Quickstart: getting-started/quickstart.md
+      - User accounts: getting-started/user-accounts.md
+      - How it works: getting-started/how-it-works.md
   - Guides:
-      - Client: guides/client.md
-      - Handlers: guides/handlers.md
-      - Filters: guides/filters.md
-      - Sending messages: guides/sending.md
-      - Keyboards: guides/keyboards.md
-      - Bound methods: guides/bound-methods.md
-      - Rich messages: guides/rich-messages.md
-      - Plugins: guides/plugins.md
-      - Utilities: guides/utils.md
-      - Errors: guides/errors.md
-      - TDLib Server: guides/tdlib-server.md
-      - AI agents: guides/ai-agents.md
-  - API reference: reference/
-  - Examples: examples.md
+      - Overview: guides/index.md
+      - Receive:
+          - Handlers: guides/handlers.md
+          - Commands: guides/commands.md
+          - Filters: guides/filters.md
+          - Messages: guides/messages.md
+      - Send:
+          - Sending messages: guides/sending.md
+          - Text formatting: guides/formatting.md
+          - Media and files: guides/media.md
+          - Rich messages: guides/rich-messages.md
+          - Buttons and keyboards: guides/keyboards.md
+      - More of Telegram:
+          - Inline mode: guides/inline-mode.md
+          - Payments: guides/payments.md
+          - Mini Apps: guides/mini-apps.md
+          - Any TDLib method: guides/tdlib-methods.md
+      - Run it:
+          - Client: guides/client.md
+          - Errors: guides/errors.md
+          - Plugins: guides/plugins.md
+          - Performance: guides/performance.md
+          - Deployment: guides/deployment.md
+          - Multiple clients: guides/multiple-clients.md
+          - TDLib Server: guides/tdlib-server.md
+      - Help:
+          - Recipes: guides/recipes.md
+          - Coming from the Bot API: guides/bot-api.md
+          - AI agents: guides/ai-agents.md
+  - API reference:
+      - Overview: reference/index.md
+      - Client: reference/client.md
+      - Shortcuts: reference/helpers/index.md
+      - Methods: reference/functions/index.md
+      - Types: reference/types/index.md
+      - Updates: reference/updates/index.md
+      - Classes: reference/classes/index.md
+      - Other classes: reference/other.md
 
 not_in_nav: |
+  /brand.md
   /reference/helpers/*
   !/reference/helpers/index.md
   /reference/functions/*

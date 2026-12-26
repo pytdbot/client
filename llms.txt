@@ -1,7 +1,11 @@
 # Pytdbot
 
-Pytdbot is an asynchronous [**TDLib**](https://github.com/tdlib/td) wrapper for **Telegram** users/bots written in **Python**.
+> An asynchronous [TDLib](https://github.com/tdlib/td) wrapper for Telegram bots and user accounts, written in Python.
 
-- [README](README.md)
-- Guide: `pytdbot/ai/SKILL.md`
-- [Examples](examples/)
+- [Skill](pytdbot/ai/SKILL.md): how to write Pytdbot code, for coding agents. Read this first.
+- [Documentation](https://pytdbot.pages.dev): guides and the reference of every method, type and update.
+- [Quickstart](https://pytdbot.pages.dev/getting-started/quickstart/): a first bot, step by step.
+- [Recipes](https://pytdbot.pages.dev/guides/recipes/): whole answers to common tasks.
+- [Examples](examples/): bots to run.
+
+In the terminal, `pytdbot-docs search "send photo"` searches the methods, types and shortcuts of the installed version.

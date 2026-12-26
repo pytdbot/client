@@ -125,10 +125,8 @@ async def start(client: Client, message: types.Message):
 @client.on_message(is_private_filter)
 async def handle_shared_chat(client: Client, message: types.Message):
     if isinstance(message.content, types.MessageUsersShared):
-        if message.content.button_id == 3:
-            user_type_text = "*User ID*"
-        elif message.content.button_id == 4:
-            user_type_text = "*Bot ID*"
+        is_bot = message.content.button_id == 4
+        user_type_text = "*Bot ID*" if is_bot else "*User ID*"
 
         await message.reply_text(
             f"{user_type_text}: {utils.code(str(message.content.users[0].user_id))}",

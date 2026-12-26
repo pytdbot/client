@@ -1,0 +1,93 @@
+{% macro first_url(item) %}{% if item.children %}{{ first_url(item.children[0]) }}{% else %}{{ item.url|url }}{% endif %}{% endmacro -%}
+{% set hidden = (page.meta.hide or []) if page else ["navigation", "toc"] -%}
+{% set home = page and page.is_homepage -%}
+<!doctype html>
+<html lang="en"{% if home %} class="on-home"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if home %}{{ config.extra.home_title }}{% else %}{% if page %}{{ page.meta.title or page.title|striptags }}{% else %}Page not found{% endif %} - {{ config.site_name }}{% endif %}</title>
+  <meta name="description" content="{{ ((page.meta.description if page) or config.site_description)|e }}">
+  {% if page and page.canonical_url %}<link rel="canonical" href="{{ page.canonical_url }}">{% endif %}
+  <meta name="theme-color" content="{{ '#3db5f2' if home else '#ffffff' }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e1621" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="{{ 'assets/favicon.svg'|url }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ 'assets/apple-touch-icon.png'|url }}">
+  <link rel="preload" href="{{ 'fonts/readex-pro.woff2'|url }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ 'css/theme.css'|url }}">
+  {% if home %}<link rel="stylesheet" href="{{ 'css/home.css'|url }}">{% endif %}
+  <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+  <script type="speculationrules">{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+</head>
+<body data-base="{{ base_url }}">
+<a class="skip" href="#page">Skip to content</a>
+<header class="top">
+  <a class="logo" href="{{ nav.homepage.url|url if nav.homepage else '/' }}" aria-label="Pytdbot home">{% include "logo.html" %}</a>
+  <nav class="top-links" aria-label="Main">
+    {% for item in nav if not item.is_homepage %}
+    <a href="{{ first_url(item) }}"{% if item.active or (page and page.url.startswith("reference/") and item.title == "API reference") %} class="active"{% endif %}>{{ item.title }}</a>
+    {% endfor %}
+  </nav>
+  <button type="button" class="search-open" aria-haspopup="dialog">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+    <span>Search</span><kbd>/</kbd>
+  </button>
+  <button type="button" class="icon theme-toggle" aria-label="Switch between light and dark">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path class="fill moon" d="M16.6 12.3A7 7 0 0 1 7.7 3.4a7 7 0 1 0 8.9 8.9z"/><g class="sun"><circle class="fill" cx="10" cy="10" r="3.6"/><path d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M4.5 15.5l1.1-1.1M14.4 5.6l1.1-1.1"/></g></svg>
+  </button>
+  <a class="icon" href="{{ config.repo_url }}" aria-label="Pytdbot on GitHub">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+  </a>
+  <button type="button" class="icon menu-open" aria-label="Menu" aria-haspopup="dialog">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
+  </button>
+</header>
+
+{% macro links(items) %}
+<ul>
+  {% for item in items %}
+  <li><a href="{{ item.url|url }}"{% if item.active %} aria-current="page"{% elif page and item.url and item.url != "reference/" and item.url.startswith("reference/") and page.url.startswith(item.url) %} aria-current="true"{% endif %}>{{ item.title }}</a></li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+{# A section shows its own pages, and its groups under a heading each. #}
+{% macro section_nav(section) %}
+{% set loose = section.children|rejectattr("children")|list %}
+{% if loose %}{{ links(loose) }}{% endif %}
+{% for group in section.children if group.children %}
+<h2>{{ group.title }}</h2>
+{{ links(group.children) }}
+{% endfor %}
+{% endmacro %}
+
+{% block body %}{% endblock %}
+
+<footer class="bottom">
+  <p><a href="{{ config.repo_url }}/releases">Changelog</a><a href="{{ config.extra.chat_url }}">Telegram chat</a><a href="https://pypi.org/project/pytdbot/">PyPI</a><a href="{{ config.repo_url }}/issues">Report an issue</a><a href="{{ 'brand/'|url }}">Brand</a></p>
+  <p>{{ config.copyright }}</p>
+</footer>
+
+<dialog class="menu" aria-label="Menu">
+  <form method="dialog"><button class="icon" aria-label="Close menu"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></form>
+  <nav aria-label="All pages">
+    {% for section in nav if section.children %}
+    <details{% if section.active or home %} open{% endif %}><summary>{{ section.title }}</summary>{{ section_nav(section) }}</details>
+    {% endfor %}
+    <p><a href="{{ config.repo_url }}">GitHub</a></p>
+  </nav>
+</dialog>
+
+<dialog class="search" aria-label="Search">
+  <form method="dialog">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg>
+    <input id="search-input" type="search" placeholder="Search guides, methods and types" aria-label="Search guides, methods and types" role="combobox" aria-expanded="true" aria-controls="search-results" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button>Close</button>
+  </form>
+  <p class="search-status" role="status"></p>
+  <ul id="search-results" role="listbox" aria-label="Results"></ul>
+</dialog>
+
+<script src="{{ 'js/theme.js'|url }}"></script>
+{% if home %}<script src="{{ 'js/demo.js'|url }}"></script>{% endif %}
+</body>
+</html>

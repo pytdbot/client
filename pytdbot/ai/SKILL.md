@@ -108,17 +108,19 @@ await message.reply_text(
 
 @client.on_updateNewCallbackQuery()
 async def on_cb(c: Client, update: types.UpdateNewCallbackQuery):
-    cb = utils.load_callback_data(update.payload.data)
-    # cb.action, cb.data
-    await update.answer(text="done")
+    if update.callback_data.action == "ok":
+        print(update.callback_data.data)  # {"id": 1}
+    await update.answer("done")  # always answer, or the button keeps loading
 ```
 
 Use the query's `reply_*` bound methods (`reply_text`, `reply_photo`, `reply_video`, `reply_document`, `reply_rich_message`, …) to send an ephemeral message for that callback query, which only the user who sent the query sees. With `replace_callback_query_message=True` the ephemeral message replaces the whole message the query came from. The `send*` helpers accept `callback_query_id=` for the same from a `Client`. To edit that message for everyone, use `update.edit_message_text`, `update.edit_message_photo` (and the other media types) or `update.edit_message_reply_markup`. Queries from messages the bot sent through inline mode arrive as `updateNewInlineCallbackQuery` (`@client.on_updateNewInlineCallbackQuery()`) with the same `answer`, `reply_*`, `text`, `callback_data` and `edit_message_*` methods; `getMessage` returns `None` there.
 
 ```python
-await update.reply_text("Only you can see this")
-await update.reply_text("Page 2", replace_callback_query_message=True)
-await update.edit_message_text("Done")
+@client.on_updateNewCallbackQuery()
+async def on_cb(c: Client, update: types.UpdateNewCallbackQuery):
+    await update.reply_text("Only you can see this")
+    await update.reply_text("Page 2", replace_callback_query_message=True)
+    await update.edit_message_text("Done")
 ```
 
 Guest queries (`@client.on_updateNewGuestQuery()`): the bot is mentioned by username from a chat it isn't a member of. Answer with the query's `answer_*` bound methods (`answer_text`, `answer_rich_message`, `answer_photo`, `answer_video`, `answer_animation`, `answer_audio`, `answer_document`, `answer_sticker`, `answer_voice_note`, `answer_location`, `answer_venue`, `answer_contact`, `answer_game`), or `answer(result)` with a ready `InputInlineQueryResult`. Each answer is one inline result: media is referenced by URL and its content carries only the caption, and `answer_sticker` takes a sticker file identifier. The answer returns an `InlineMessageId` whose `edit_*` methods edit that message.
@@ -139,8 +141,11 @@ async with message.action("typing"):
     await message.reply_text("Done")
 ```
 
+Media arguments take a remote file id or an HTTP URL as a string. A string is **never** a local path. For a file on disk pass `types.InputFileLocal(path=...)`.
+
 ```python
-await client.sendPhoto(chat_id, photo="path_or_remote_id", caption="Hi", parse_mode="html")
+await client.sendPhoto(chat_id, photo=message.remote_file_id, caption="Hi", parse_mode="html")
+await client.sendPhoto(chat_id, photo=types.InputFileLocal(path="fountain.jpg"))
 ```
 
 Raw TDLib: look up with `function` / `type` first, then call; build objects with `types.*`.
@@ -168,12 +173,14 @@ Signatures: `python -m pytdbot.docs helper bold` / `helper -q webapp`.
 ```python
 from pytdbot import utils
 
-text = f"Hello {utils.bold(name)} — {utils.hyperlink('site', url)}"
+text = f"Hello {utils.bold('<3 Sara')}, {utils.hyperlink('open the site', 'https://example.com')}"
 await message.reply_text(text, parse_mode="html")
 
+
 # Mini App initData validation
-secret = utils.create_webapp_secret_key(bot_token)
-data = utils.parse_webapp_data(secret, init_data)
+def check(bot_token: str, init_data: str) -> dict:
+    secret = utils.create_webapp_secret_key(bot_token)
+    return utils.parse_webapp_data(secret, init_data)
 ```
 
 ## Rich messages
@@ -185,7 +192,7 @@ from pytdbot import utils
 
 html = (
     utils.heading(1, "Title")
-    + utils.paragraph("Hello ", utils.bold(name))
+    + utils.paragraph("Hello ", utils.bold("<3 Sara"))
     + utils.unordered_list("one", "two")
     + utils.tg_button_row(
         utils.tg_button("OK", type="callback_data", data="ok", style="success"),
@@ -197,7 +204,9 @@ await message.reply_rich_message(html=html)
 # markdown= instead of html= is also accepted (not both)
 ```
 
-Edit later with `client.editRichMessage`. Convert a received rich payload with `utils.rich_message_to_html`.
+Layout helpers (`paragraph`, `heading`, `table_cell`, …) insert their children as they are. Pass text from people through `utils.escape_html` first. The text helpers (`bold`, `code`, …) escape by default.
+
+Edit later with `message.edit_rich_message` or `client.editRichMessage`. `utils.rich_message_to_html` turns a received rich message into `(html, media)`.
 
 ### Formatting
 
@@ -230,6 +239,8 @@ If you are sending a **rich message**, prefer `utils.tg_button` / `utils.tg_butt
 - **Row** (full-width bar): pass buttons to `tg_button_row(*buttons, align=None)`. `align` is `"left"`, `"center"`, or `"right"`; omit it for full-width buttons.
 
 ```python
+from pytdbot import utils
+
 html = utils.paragraph(
     "Pick: ",
     utils.tg_button("Go", type="callback_data", data=utils.callback_data("ok", {"id": 1}), style="success"),
@@ -255,7 +266,7 @@ await message.reply_rich_message(html=html)
 
 `style=` (optional): `"primary"`, `"danger"`, `"success"`, `"link"` (`"link"` only on callback buttons).
 
-Callback presses are still `on_updateNewCallbackQuery` + `utils.load_callback_data` / `update.answer(...)`, same as a normal inline keyboard.
+Callback presses are still `on_updateNewCallbackQuery` + `update.callback_data` / `update.answer(...)`, same as a normal inline keyboard.
 
 ## Plugins
 

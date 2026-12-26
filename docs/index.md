@@ -1,104 +1,42 @@
 ---
-hide:
-  - navigation
-  - toc
+template: home.html
+description: Pytdbot puts TDLib, Telegram's own client library, behind typed async Python. Write a bot or automate your own account with the same code.
+hide: [navigation, toc]
 ---
 
-<div class="hero" markdown>
+<section class="hero" markdown="0">
+  <div class="hero-text">
+    <svg class="saudi" viewBox="0 0 338 113" role="img" aria-label="Saudi Made"><use href="assets/saudi-made.svg#logo"/></svg>
+    <h1>All of Telegram, in&nbsp;async Python.</h1>
+    <p>Pytdbot puts TDLib, Telegram's own client library, behind typed async Python. Write a bot or automate your own account with the same code.</p>
+    <!-- home:install -->
+    <p class="actions"><a class="button" href="getting-started/quickstart/">Write your first bot</a> <a class="button quiet" href="reference/">API reference</a></p>
+  </div>
+  <svg class="bot" viewBox="0 0 136 172" aria-hidden="true"><path d="M0 68a68 68 0 1 1 68 68c-22 0-33 9-34 30v6H0Z"/><g class="look"><g class="eyes"><rect x="44.5" y="49" width="15" height="34" rx="7.5"/><rect x="84.5" y="49" width="15" height="34" rx="7.5"/></g></g></svg>
+</section>
 
-# Pytdbot
+<!-- home:stage -->
 
-<p class="lede" markdown>Python bots and userbots on [TDLib](https://github.com/tdlib/td) — async, typed, and a bit nicer than calling Telegram by hand.</p>
+<section class="band send-band" markdown="0">
+  <div class="words">
+    <h2>Send files {{ file_times }}&nbsp;times larger</h2>
+    <p>On Telegram's hosted Bot API, a bot can send files of up to {{ bot_api_send }}&nbsp;MB and download up to {{ bot_api_download }}&nbsp;MB.</p>
+    <p>Pytdbot connects to Telegram itself, so your bot sends and downloads up to {{ file_limit }}&nbsp;MB. There is no webhook to host and no polling.</p>
+    <p><a href="guides/bot-api/">What else is different from the Bot API</a></p>
+  </div>
+  <!-- home:send -->
+</section>
 
-```bash
-pip install pytdbot[tdjson]
-```
+<section class="band api-band" markdown="0">
+  <!-- home:api -->
+  <div class="words">
+    <h2>Every method Telegram has, typed</h2>
+    <!-- home:counts -->
+    <p>The methods are generated from TDLib's own schema, so your editor knows every parameter and the documentation of each one.</p>
+    <p><a href="guides/tdlib-methods/">Call any TDLib method</a></p>
+  </div>
+</section>
 
-[Quick start](getting-started/quickstart.md){ .md-button .md-button--primary }
-[Guides](guides/client.md){ .md-button }
-
-</div>
-
-<div class="home-first" markdown>
-
-## Your first bot
-
-You need a token from [@BotFather](https://t.me/BotFather) and `api_id` / `api_hash` from [my.telegram.org](https://my.telegram.org/apps). `files_directory` is TDLib’s database — one live client per folder.
-
-`/start` greets the sender by name, shows typing, then edits the message. The reply lives on the `Message` you already have.
-
-```python
-import asyncio
-from pytdbot import Client, types
-
-client = Client(
-    token="BOT_TOKEN",
-    api_id=0,
-    api_hash="API_HASH",
-    files_directory="BotDB",
-    database_encryption_key="change-me",
-)
-
-@client.on_message()
-async def start(c: Client, message: types.Message):
-    if message.text != "/start":
-        return
-
-    sent = await message.reply_text(
-        f"Hey {await message.mention(parse_mode='html')}",
-        parse_mode="html",
-    )
-    async with message.action("typing"):
-        await asyncio.sleep(1)
-        await sent.edit_text("What can I do for you?")
-
-asyncio.run(client.run())
-```
-
-From here: [sending](guides/sending.md), [keyboards](guides/keyboards.md), [plugins](guides/plugins.md). TDLib names (`getChat`, `sendMessage`) are in the [API reference](reference/index.md).
-
-</div>
-
-<div class="home-map" markdown>
-
-<div markdown>
-
-## Start here
-
-Install, run a bot, or log in as a user.
-
-[Install](getting-started/installation.md)  
-[Quick start](getting-started/quickstart.md)  
-[Userbot](getting-started/userbot.md)
-
-</div>
-
-<div markdown>
-
-## Write a bot
-
-Handlers, replies, buttons, plugins.
-
-[Client](guides/client.md)  
-[Handlers](guides/handlers.md)  
-[Sending](guides/sending.md)  
-[Keyboards](guides/keyboards.md)  
-[Plugins](guides/plugins.md)
-
-</div>
-
-<div markdown>
-
-## Look something up
-
-Helpers, types, functions.
-
-[Helpers](reference/helpers/index.md)  
-[Types](reference/types/index.md)  
-[Functions](reference/functions/index.md)
-
-`python -m pytdbot.docs search "send photo"`
-
-</div>
-
-</div>
+<section class="board" markdown="0">
+  <!-- home:board -->
+</section>

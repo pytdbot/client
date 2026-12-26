@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block body %}
+<main id="page" class="missing">
+  <svg viewBox="0 0 136 172" aria-hidden="true"><path class="fill body" d="M0 68a68 68 0 1 1 68 68c-22 0-33 9-34 30v6H0Z"/><path class="cross" d="m42 56 18 18m0-18L42 74m42-18 18 18m0-18L84 74"/></svg>
+  <h1>Message not found</h1>
+  <p>This page does not exist, or it has moved. <a href="{{ nav.homepage.url|url if nav.homepage else '/' }}">Go to the home page</a> or press <kbd>/</kbd> to search.</p>
+</main>
+{% endblock %}

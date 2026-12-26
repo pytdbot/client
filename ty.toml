@@ -1,5 +1,5 @@
 [src]
-exclude = ["tests", "generate_docs.py", "docs_social_hook.py"]
+exclude = ["tests", "hooks"]
 
 [analysis]
 allowed-unresolved-imports = ["tdjson", "orjson", "ujson", "nats", "qrcode"]

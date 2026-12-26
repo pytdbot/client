@@ -1,44 +1,92 @@
+---
+description: Split a bot into files that Pytdbot finds and loads by itself.
+---
+
 # Plugins
 
-Split handlers into modules under a folder. Pass [`types.Plugins`](https://github.com/pytdbot/client/blob/main/pytdbot/types/plugins/__init__.py) into `Client`.
+A plugin is a Python file with handlers. Pytdbot loads every file of a folder when you create the client.
 
-```python
+```text
+bot.py
+plugins/
+    start.py
+    admin/
+        ban.py
+```
+
+```python title="bot.py"
+import asyncio
+
 from pytdbot import Client, types
 
 client = Client(
-    token="BOT_TOKEN",
+    token="TOKEN",
     api_id=0,
     api_hash="API_HASH",
-    files_directory="BotDB",
-    database_encryption_key="change-me",
-    plugins=types.Plugins(
-        folder="plugins/",
-        # include=["rules", "admin.ban"],
-        # exclude=["experimental"],
-    ),
+    files_directory="bot",
+    database_encryption_key="KEY",
+    plugins=types.Plugins(folder="plugins"),
 )
+
+asyncio.run(client.run())
 ```
 
-| Arg | Meaning |
-| --- | --- |
-| `folder` | Directory to scan for `*.py` (recursive) |
-| `include` | If set, only these names relative to `folder` (`rules` → `plugins/rules.py`) |
-| `exclude` | If set (and no `include`), skip these names |
+```python title="plugins/start.py"
+from pytdbot import Client, types
 
-Plugin module (`plugins/ping.py`) — decorate with `Client.…` (no client instance):
+
+@Client.on_command("/start")
+async def start(client: Client, message: types.Message):
+    await message.reply_text("Hello")
+```
+
+In a plugin, use the decorators on the class, `@Client`, because the client does not exist yet. All [decorators](handlers.md) work this way, with the same options.
+
+Run the bot from the folder that contains `plugins`, because the files are imported as `plugins.start` and `plugins.admin.ban`.
+
+## Choose what to load
+
+`include` loads only the files you name, and `exclude` loads all others. Write the name as you would import it, with the folder:
 
 ```python
-from pytdbot import Client, types, filters
-
-private = filters.create(lambda _, m: m.chat_id > 0)
-
-@Client.on_message(filters=private)
-async def ping(c: Client, message: types.Message):
-    if message.text == "/ping":
-        await message.reply_text("pong")
+types.Plugins(folder="plugins", include=["plugins.start", "plugins.admin.ban"])
+types.Plugins(folder="plugins", exclude=["plugins.experiments"])
 ```
 
-Loaded when `Client` is constructed with `plugins=…`. The folder must be importable (usually run from the project root). Inside a plugin, [`reply_text`][pytdbot.Message.reply_text] is the same bound method as on a live client.
+If you give both, `include` is used and `exclude` is ignored.
 
-- `client.reload_plugins()` — reload modules (**dev only**)
-- `client.remove_handler(func)` — drop one function
+## Order and errors
+
+Files are loaded in alphabetical order, and handlers in the order they appear. Use [`position`](handlers.md#order) when the order matters.
+
+If a file cannot be imported, the error is logged and the other files are loaded. The log also says how many handlers were found, so set up [`logging`](client.md#logging).
+
+## Share things between plugins
+
+Put what they share in a normal module next to `bot.py`, not in the plugins folder:
+
+```python title="filters.py"
+from pytdbot import filters
+
+private = filters.create(lambda client, message: message.chat_id > 0)
+```
+
+For objects that belong to the client, such as a database connection, make a subclass:
+
+```python
+class Bot(Client):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.visits = 0
+
+
+@Client.on_message()
+async def count(client: Bot, message: types.Message):
+    client.visits += 1
+```
+
+## Reload while you work
+
+`client.reload_plugins()` imports the files again without a restart. Use it only during development. Handlers that you registered outside of plugins stay.
+
+Next: [Performance](performance.md).

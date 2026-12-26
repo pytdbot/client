@@ -48,10 +48,10 @@ tdjson = ["tdjson"]
 nats = ["nats-py"]
 docs = [
     "properdocs>=1.6.7",
-    "mkdocs-material",
     "mkdocs-autorefs",
     "mkdocs-gen-files",
-    "mkdocs-literate-nav",
+    "pymdown-extensions",
+    "pygments",
 ]
 test = ["pytest", "pytest-asyncio>=0.24"]
 

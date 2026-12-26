@@ -52,10 +52,10 @@ def get_via_code_type(code_type):
             if isinstance(code_type, types.AuthenticationCodeTypeSmsWord)
             else "Phrase"
         )
-        return (
-            f"SMS {sms_type}" + ""
-            if not code_type.first_letter
-            else f" (first letter: {code_type.first_letter})"
+        return f"SMS {sms_type}" + (
+            f" (first letter: {code_type.first_letter})"
+            if code_type.first_letter
+            else ""
         )
     elif isinstance(code_type, types.AuthenticationCodeTypeCall):
         return "Call"
@@ -88,7 +88,7 @@ async def handle_auth(_: Client, auth: types.UpdateAuthorizationState):
             else:
                 res = await client.setAuthenticationPhoneNumber(phone_number=user_input)
 
-            if isinstance(res, types.Error):
+            if not res:
                 print(f"Error: {res.message}")
                 continue
 
@@ -97,7 +97,7 @@ async def handle_auth(_: Client, auth: types.UpdateAuthorizationState):
         code_info = state.code_info
         code_type = get_via_code_type(code_info.type)
         while True:
-            user_input = await async_input(f"Enter the code recevied via {code_type}: ")
+            user_input = await async_input(f"Enter the code received via {code_type}: ")
             user_input = user_input.strip()
 
             if not user_input:
@@ -105,7 +105,7 @@ async def handle_auth(_: Client, auth: types.UpdateAuthorizationState):
 
             res = await client.checkAuthenticationCode(code=user_input)
 
-            if isinstance(res, types.Error):
+            if not res:
                 print(f"Error: {res.message}")
                 continue
 
@@ -144,7 +144,7 @@ async def handle_auth(_: Client, auth: types.UpdateAuthorizationState):
 
             res = await client.checkAuthenticationPassword(password=user_input)
 
-            if isinstance(res, types.Error):
+            if not res:
                 print(f"Error: {res.message}")
                 continue
 

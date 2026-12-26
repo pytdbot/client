@@ -488,15 +488,17 @@ def hyperlink(text: str, url: str, html: bool = True, escape: bool = True) -> st
     return f"[{text if escape is False else escape_markdown(str(text))}]({url})"
 
 
-def mention(text: str, user_id: str, html: bool = True, escape: bool = True) -> str:
+def mention(
+    text: str, user_id: int | str, html: bool = True, escape: bool = True
+) -> str:
     r"""Convert the given text to inline mention format
 
     Parameters:
         text (``str``):
             The text of inline mention
 
-        user_id (``str``):
-            The inline user id to mention
+        user_id (``int`` | ``str``):
+            The id of the user to mention
 
         html (``bool``, *optional*):
             If ``True``, returns HTML format, if ``False`` returns MarkdownV2. Default is ``True``

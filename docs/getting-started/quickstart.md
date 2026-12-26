@@ -1,47 +1,93 @@
-# Quick start
+---
+description: Create a bot, get your API key, and run a Telegram bot in async Python in about 20 lines.
+---
 
-Echo whatever people send you.
+# Quickstart
 
-You need a bot token from [@BotFather](https://t.me/BotFather) and `api_id` / `api_hash` from [my.telegram.org](https://my.telegram.org/apps).
+This bot greets people and counts the words they send. You need three things before you run it.
 
-## Run this
+## Get your keys
 
-```python
+1. Open [@BotFather](https://t.me/BotFather) in Telegram, send `/newbot`, and follow the steps. It gives you the bot **token**.
+2. Log in at [my.telegram.org](https://my.telegram.org/apps) and create an application. It gives you an **api_id** and an **api_hash**.
+
+The token belongs to the bot. The API key belongs to your application, and you can use the same one for all your bots.
+
+!!! warning "Keep them secret"
+    Anyone with the token controls the bot. Read the values from environment variables or a file that is not in your repository. If a token leaks, replace it with `/revoke` in BotFather.
+
+## Write the bot
+
+```python title="bot.py"
 import asyncio
+import os
+
 from pytdbot import Client, types
 
 client = Client(
-    token="BOT_TOKEN",
-    api_id=0,
-    api_hash="API_HASH",
-    files_directory="BotDB",
-    database_encryption_key="change-me",
+    token=os.environ["BOT_TOKEN"],
+    api_id=int(os.environ["API_ID"]),
+    api_hash=os.environ["API_HASH"],
+    files_directory="bot",
+    database_encryption_key=os.environ["DATABASE_KEY"],
 )
 
+
+@client.on_command("/start")
+async def start(client: Client, message: types.Message):
+    name = await message.mention()
+    await message.reply_text(f"Hi {name}! Send me some text.", parse_mode="html")
+
+
 @client.on_message()
-async def on_msg(c: Client, message: types.Message):
-    if message.text:
-        await message.reply_text(message.text)
+async def count(client: Client, message: types.Message):
+    if message.text and not message.text.startswith("/"):
+        await message.reply_text(f"That is {len(message.text.split())} words.")
+
 
 asyncio.run(client.run())
 ```
 
-## What you just created
+| Argument | What it is |
+| --- | --- |
+| `token` | The token from BotFather. |
+| `api_id`, `api_hash` | Your API key. |
+| `files_directory` | The folder where TDLib keeps its database and downloaded files. Each bot needs its own. |
+| `database_encryption_key` | A password you choose. TDLib encrypts its database with it, so use the same one every time. |
 
-`files_directory` is TDLib’s database and file cache. One live client per directory.
+## Run it
 
-`database_encryption_key` is required.
+=== "Linux and macOS"
 
-Prefer [`message.reply_text`][pytdbot.Message.reply_text] over raw [`sendMessage`][pytdbot.functions.sendMessage]. More shortcuts: [bound methods](../guides/bound-methods.md).
+    ```bash
+    export BOT_TOKEN="123456:ABC" API_ID="12345" API_HASH="abcdef" DATABASE_KEY="choose-one"
+    python bot.py
+    ```
 
-## Format text
+=== "Windows"
+
+    ```powershell
+    $env:BOT_TOKEN="123456:ABC"; $env:API_ID="12345"; $env:API_HASH="abcdef"; $env:DATABASE_KEY="choose-one"
+    python bot.py
+    ```
+
+Open your bot in Telegram and send `/start`. Press Ctrl+C to stop it.
+
+If nothing happens, turn on logging above the client and run it again. Pytdbot reports logins, connection changes and handler errors there.
 
 ```python
-await message.reply_text("<b>hi</b>", parse_mode="html")
+import logging
+
+logging.basicConfig(level=logging.INFO)
 ```
 
-Parse modes are `"html"`, `"markdown"`, and `"markdownv2"`. Set a default with `default_parse_mode=` on [`Client`](../guides/client.md).
+## What the code does
 
-## Names follow TDLib
+- `@client.on_command("/start")` calls the function when a message is exactly `/start`. See [Commands](../guides/commands.md).
+- `@client.on_message()` calls it for every new message, `/start` included. That is why `count` skips commands.
+- `message.reply_text` replies in the same chat. Media, buttons and formatting work the same way. See [Sending messages](../guides/sending.md).
+- `client.run()` logs in, then waits until you stop it.
 
-Methods look like [`getChat`][pytdbot.functions.getChat] and [`sendMessage`][pytdbot.functions.sendMessage]. If a name is unfamiliar, `python -m pytdbot.docs search "…"` or the [examples](../examples.md).
+Handlers are always `async def`, and they receive the client and the event.
+
+Next: [how it works](how-it-works.md), or go straight to the [guides](../guides/index.md).
