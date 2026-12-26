@@ -1,4 +1,5 @@
 from . import exception, filters, types, utils
+from ._version import __copyright__, __license__, __version__
 from .client import Client
 from .client_manager import ClientManager
 from .tdjson import TdJson
@@ -12,9 +13,5 @@ __all__ = [
     "ClientManager",
     "Client",
 ]
-
-__version__ = "1.0.0b15"
-__copyright__ = "Copyright (c) 2022-2026 Pytdbot, AYMENJD"
-__license__ = "MIT License"
 
 VERSION = __version__

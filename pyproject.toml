@@ -71,7 +71,7 @@ pytdbot = ["td_api.json"]
 "pytdbot.ai" = ["SKILL.md", "helpers.json"]
 
 [tool.setuptools.dynamic]
-version = { attr = "pytdbot.__version__" }
+version = { attr = "pytdbot._version.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

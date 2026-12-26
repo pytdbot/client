@@ -2,22 +2,78 @@ name: Publish to pypi
 on:
   workflow_dispatch:
   push:
+    # Runs on main only build and test.
+    branches:
+      - main
     tags:
       - "v*"
+    # Only for a new version. Tags always run, GitHub ignores paths for them.
+    paths:
+      - "pytdbot/_version.py"
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.release_tag.outputs.name }}
+      prerelease: ${{ steps.release_tag.outputs.prerelease }}
+      tdlib: ${{ steps.vars.outputs.tdlib }}
+      tdlib_commit: ${{ steps.vars.outputs.tdlib_commit }}
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check release tag
+        id: release_tag
+        if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(python3 -c 'import runpy; print(runpy.run_path("pytdbot/_version.py")["__version__"])')
+          tag="v$version"
+          ref="refs/tags/$tag"
+          git check-ref-format "$ref"
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$version" =~ [a-z] ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version."
+            exit 1
+          fi
+
+          remote_tag=$(git ls-remote --refs origin "$ref")
+
+          if [[ -z "$remote_tag" ]]; then
+            exit 0
+          fi
+
+          git fetch --no-tags origin "$ref"
+          tagged_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+
+          if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag $tag already points to $tagged_commit."
+            exit 1
+          fi
+
+      - name: Set up variables
+        id: vars
+        shell: bash
+        run: |
+          tdlib=$(jq -er .version pytdbot/td_api.json)
+          tdlib_commit=$(jq -er .commit_hash pytdbot/td_api.json)
+
+          echo "tdlib=$tdlib" >> "$GITHUB_OUTPUT"
+          echo "tdlib_commit=$tdlib_commit" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: prepare
     uses: ./.github/workflows/tests.yml
     secrets: inherit
 
   build:
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: pypi
-      url: https://pypi.org/project/Pytdbot/
-    permissions:
-      id-token: write
 
     steps:
       - uses: actions/checkout@v6
@@ -39,5 +95,68 @@ jobs:
           python -m pip install --upgrade build
           python -m build
 
+      - name: Upload dist
+        uses: actions/upload-artifact@v6
+        with:
+          name: dist
+          path: dist/*
+
+  publish:
+    needs: [prepare, build]
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/Pytdbot/
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download dist
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: ./dist
+
       - name: Upload to pypi
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.prepare.outputs.release_tag }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Tag the published commit
+        run: |
+          if ! git ls-remote --exit-code origin "refs/tags/$TAG"; then
+            git tag "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
+
+      - name: Draft the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease || 'false' }}
+          TDLIB_VERSION: ${{ needs.prepare.outputs.tdlib }}
+          TDLIB_COMMIT: ${{ needs.prepare.outputs.tdlib_commit }}
+        run: |
+          bash .github/workflows/scripts/release-notes.sh "$TAG" > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$TAG" --draft --verify-tag --title "${TAG#v}" --notes-file notes.md --prerelease="$PRERELEASE"
+
+  docs:
+    needs: release
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/docs.yml
+    secrets: inherit
