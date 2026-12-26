@@ -19,6 +19,44 @@
     } catch {}
   });
 
+  // The intro of the logo: a paper plane flies in and becomes the t
+
+  const logo = document.querySelector(".top .wordmark");
+  const intro = logo.querySelector(".head").getAnimations()[0];
+  if (intro) {
+    // The same points on the outline of the plane and of the t
+    const plane = "381.4 3.2 380.8 7.5 377.8 27.3 369.8 74 369.4 76.2 368.8 78.8 366.6 84.7 362.8 88.2 362.1 88.4 359.4 88.7 357.3 88.4 356.1 88.1 349.9 85 348.1 83.8 321.7 65.9 312.1 59.4 311.7 58.9 308.6 54.3 308.6 53.3 309 51.3 312.4 46.8 314.5 44.7 321.9 37.7 329 31 336.4 24 343.4 17.3 350.1 10.4 350.4 9.9 350.9 8.6 350.1 6.9 347.8 6.8 345.9 7.9 310.6 31.2 299.7 38.6 295.3 41.5 287.4 45.1 283.3 45.6 276.2 44.5 269.9 42.8 257.3 38.8 253.7 37.2 251.6 35 251.7 32 254.6 29.2 260.3 26.4 280.9 17.4 310.2 4.8 328 -2.8 349.9 -11.8 364.8 -17.7 372.9 -20.2 376.8 -20.7 380.5 -19.8 382.7 -17.3 383.2 -11.6".split(" ");
+    const letter = "358 36 353.3 36 332 36 332 86.5 332.3 88.9 333 91.6 336.6 97.2 341.2 100.5 341.9 100.8 344.7 101.6 346.9 102 348.3 102 355.7 102 358 102 358 136 345.6 135.9 345 135.9 339 135.2 338 135 335.8 134.5 330.1 132.7 327.1 131.4 317.8 125.8 310.2 118.8 304 109.8 300.1 100.3 298.2 90.2 298.1 89.6 298 88.1 298 86 298 83.4 298 81.2 298 36 284 36 284 30.4 284 21.1 284 16.7 284 9 284 2 298 2 298 -2.3 298 -5.6 298 -8.9 298 -13.2 298 -20.1 298 -44 332 -44 332 -23.3 332 2 349 2 358 2 358 6.3 358 10.3 358 13.9 358 20".split(" ");
+    const make = (d) => {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      return path;
+    };
+    const route = make("M-120-150C40-190 150-120 205 20C232 90 262 92 322 34");
+    const length = route.getTotalLength();
+    const paper = logo.appendChild(make(""));
+    const [sky, ink] = [".head", ".letters"].map((part) => getComputedStyle(logo.querySelector(part)).fill);
+    const between = (time, from, to) => Math.min(Math.max((time - from) / (to - from), 0), 1);
+    const smooth = (x) => x * x * (3 - 2 * x);
+    const draw = () => {
+      const time = document.timeline.currentTime - intro.startTime;
+      if (time > 2850) return paper.remove();
+      const flown = 1 - (1 - between(time, 1350, 2500)) ** 1.7;
+      const folded = smooth(between(time, 2500, 2840));
+      const { x, y } = route.getPointAtLength(flown * length);
+      const [back, front] = [-9, 9].map((step) => route.getPointAtLength(flown * length + step));
+      const turn = (Math.atan2(front.y - back.y, front.x - back.x) * 180) / Math.PI + 40;
+      const level = 1 - smooth(between(time, 2270, 2500));
+      const size = 0.55 + 0.25 * smooth(between(time, 1350, 1640)) + 0.2 * smooth(between(time, 2210, 2500));
+      paper.setAttribute("d", `M${plane.map((from, i) => +from + (letter[i] - from) * folded).join(" ")}Z`);
+      paper.setAttribute("transform", `translate(${x} ${y}) rotate(${turn * level}) scale(${size}) translate(-322 -34)`);
+      paper.style.fill = `color-mix(in srgb, ${ink} ${folded * 100}%, ${sky})`;
+      paper.style.opacity = between(time, 1350, 1440);
+      requestAnimationFrame(draw);
+    };
+    intro.ready.then(draw);
+  }
+
   // Code and tables
 
   for (const block of document.querySelectorAll(".highlight:has(pre):not(.no-copy)")) {
